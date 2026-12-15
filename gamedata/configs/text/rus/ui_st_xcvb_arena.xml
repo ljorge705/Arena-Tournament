@@ -655,6 +655,12 @@
 	<string id="st_arena_btn_spectate">
 		<text>Начать</text>
 	</string>
+	<string id="st_arena_free_spectator_controls">
+		<text>Свободная камера: мышь, WASD, пробел/Ctrl для высоты и Shift для ускорения. Нажмите [%s], чтобы вернуться в Бар.</text>
+	</string>
+	<string id="st_arena_betting_start_failed">
+		<text>Не удалось начать бой. Ставка не списана.</text>
+	</string>
 	<string id="st_arena_no_bet_selected">
 		<text>Вы должны сделать ставку на бой перед началом.</text>
 	</string>

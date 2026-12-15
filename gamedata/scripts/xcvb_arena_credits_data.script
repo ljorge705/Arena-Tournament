@@ -40,4 +40,5 @@ supporters = {
     {username="realslender", globalName="Slender", texture="xcvb_credits_avatar_38", name_texture="xcvb_credits_name_38"},
     {username="saloeater", globalName="SaloEater", texture="xcvb_credits_avatar_39", name_texture="xcvb_credits_name_39"},
     {username="norwegianpower", globalName="NorwegianPower", texture="xcvb_credits_avatar_40", name_texture="xcvb_credits_name_40"},
+    {username="itzsnipez", globalName="All Father ツ", texture="xcvb_credits_avatar_41", name_texture="xcvb_credits_name_41"},
 }

@@ -245,6 +245,10 @@ function UIXcvbArena:InitControls()
 	self.title_main = xml:InitTextWnd("title_main", self.bg)
 	self.player_rank = xml:InitTextWnd("player_rank", self.bg)
 	self.player_record = xml:InitTextWnd("player_record", self.bg)
+	-- Keep longer localized text inside the header column.
+	for _, label in ipairs({self.title_main, self.player_rank, self.player_record}) do
+		if label.SetEllipsis then label:SetEllipsis(true) end
+	end
 
 	-- Mode Switch Buttons
 	self.btn_practice = xml:Init3tButton("practice_btn", self.bg)
@@ -526,7 +530,7 @@ function UIXcvbArena:InitControls()
 	self.btn_spec_refresh = xml:Init3tButton("spectator_cont:refresh_btn", self.spectator_cont)
 	self:Register(self.btn_spec_refresh, "btn_spec_refresh")
 
-	-- Start / Go to balcony button
+	-- Start spectator match
 	self.start_btn = xml:Init3tButton("spectator_cont:start_btn", self.spectator_cont)
 	self:Register(self.start_btn, "start_btn")
 	self.title_cont = xml:InitStatic("spectator_cont:title_cont", self.spectator_cont)
@@ -1612,7 +1616,7 @@ function UIXcvbArena:set_modal_active(modal_name, is_active)
 		self.beta_cont:Show(is_beta)
 		self.beta_cont:Enable(is_beta)
 	end
-	if self.btn_mode then self.btn_mode:Enable(allow_bg and not self:is_secondary_map()) end
+	if self.btn_mode then self.btn_mode:Enable(allow_bg and self:allows_betting()) end
 	if self.btn_beta then self.btn_beta:Enable(allow_bg) end
 	if self.btn_practice then self.btn_practice:Enable(allow_bg) end
 	if self.btn_map then self.btn_map:Enable(allow_bg) end
@@ -2134,6 +2138,11 @@ function UIXcvbArena:is_secondary_map()
     return xcvb_arena_main and xcvb_arena_main.selected_map ~= "arena"
 end
 
+function UIXcvbArena:allows_betting()
+    local map = xcvb_arena_main.selected_map
+    return map == "arena" or map == "factory"
+end
+
 function UIXcvbArena:map_matches(forced_map)
     return xcvb_arena_main.selected_map == "backrooms" or not forced_map or forced_map == xcvb_arena_main.selected_map
 end
@@ -2215,7 +2224,7 @@ function UIXcvbArena:update_map_button()
 		self.btn_map:TextControl():SetTextColor(GetARGB(255,255,165,55))
 	end
 	if self.btn_mode then
-		self.btn_mode:Enable(not self:is_secondary_map())
+		self.btn_mode:Enable(self:allows_betting())
 	end
 	if self.beta_tab_br then
 		self.beta_tab_br:Enable(not self:is_secondary_map())
@@ -2232,8 +2241,8 @@ function UIXcvbArena:on_click_map(skip_backrooms_prompt)
 	xcvb_arena_main.selected_map = next_map[xcvb_arena_main.selected_map] or "arena"
 
 	if self:is_secondary_map() then
-		-- Alternate layouts support Tournament and both Endless variants.
-		if self.current_mode == "spectator" then
+		-- Backrooms has no spectator matches. Battle Royale is exclusive to the original arena.
+		if self.current_mode == "spectator" and not self:allows_betting() then
 			self.current_mode = "tournament"
 		end
 		if self.beta_subview == "br" then
@@ -2285,7 +2294,7 @@ function UIXcvbArena:on_click_map(skip_backrooms_prompt)
 end
 
 function UIXcvbArena:on_click_mode()
-	if self:is_secondary_map() then return end
+	if not self:allows_betting() then return end
 	if self.current_mode == "tournament" then
 		self.current_mode = "spectator"
 	else
@@ -2605,7 +2614,7 @@ end
 
 function UIXcvbArena:update_view_mode()
 	if self:is_secondary_map() then
-		if self.current_mode == "spectator" then self.current_mode = "tournament" end
+		if self.current_mode == "spectator" and not self:allows_betting() then self.current_mode = "tournament" end
 		if self.beta_subview == "br" then self.beta_subview = "endless" end
 	end
 	self:set_modal_active("endless_diff", false)
@@ -4002,7 +4011,7 @@ function UIXcvbArena:on_click_mult(row_idx, team_idx)
 end
 
 function UIXcvbArena:on_click_bet(row_idx, team_idx, dir)
-	if self:is_secondary_map() then return end
+	if not self:allows_betting() then return end
 	local main_t = xcvb_arena_main.arena_main_t[row_idx]
 	if not main_t or not main_t.team1 or #main_t.team1 == 0 or not main_t.team2 or #main_t.team2 == 0 then
 		return
@@ -4127,11 +4136,14 @@ function UIXcvbArena:update_spectator_display()
 	self.start_btn:Enable(has_bet)
 end
 
+local betting_start_pending = false
+
 function UIXcvbArena:on_click_spectator_start()
-	if self:is_secondary_map() then return end
+	if betting_start_pending or not self:allows_betting() then return end
 	local bet = xcvb_arena_main.bet_amount or 0
 	local team = xcvb_arena_main.team_bet or 0
 	local bout_idx = xcvb_arena_main.selected_spec_bout or 1
+	local map = xcvb_arena_main.selected_map
 
 	if team <= 0 or bet <= 0 then
 		news_manager.send_tip(db.actor, gt("st_arena_no_bet_selected"), 0, nil, 6000)
@@ -4142,12 +4154,19 @@ function UIXcvbArena:on_click_spectator_start()
 		return
 	end
 
-	db.actor:give_money(-bet)
+	betting_start_pending = true
 	self:Close()
 
 	xcvb_arena_utils.arena_fade_in_out(1)
 	CreateTimeEvent("xcvb_start_arena_fight_e", "xcvb_start_arena_fight_a", 2, function()
-		xcvb_arena_fight.start_arena_fight(bout_idx)
+		betting_start_pending = false
+		local actor = db.actor
+		if not actor or not actor:alive() then return true end
+		if xcvb_arena_main.selected_map == map and actor:money() >= bet and xcvb_arena_fight.start_arena_fight(bout_idx) then
+			actor:give_money(-bet)
+		else
+			news_manager.send_tip(actor, gt("st_arena_betting_start_failed"), 0, nil, 6000)
+		end
 		return true
 	end)
 end
@@ -4525,7 +4544,7 @@ function UIXcvbArena:update_bc_display()
 end
 
 function UIXcvbArena:on_click_bc_start()
-	if self:is_secondary_map() then return end
+	if betting_start_pending or self:is_secondary_map() then return end
 	local is_mutants = (self.bc_submode == "mutants")
 	local bet_team = is_mutants and self.bc_monster_bet_team or self.bc_bet_team
 	local bet_amount = is_mutants and (self.bc_monster_bet_amount or 0) or (self.bc_bet_amount or 0)
@@ -4549,7 +4568,7 @@ function UIXcvbArena:on_click_bc_start()
 			return
 		end
 	end
-	db.actor:give_money(-bet)
+	betting_start_pending = true
 
 	local br_data = {
 		submode = is_mutants and "mutants" or "factions",
@@ -4563,7 +4582,14 @@ function UIXcvbArena:on_click_bc_start()
 	self:Close()
 	xcvb_arena_utils.arena_fade_in_out(1)
 	CreateTimeEvent("xcvb_start_br_fight_e", "xcvb_start_br_fight_a", 2, function()
-		xcvb_arena_fight.start_battle_royale_fight(br_data)
+		betting_start_pending = false
+		local actor = db.actor
+		if not actor or not actor:alive() then return true end
+		if actor:money() >= bet and xcvb_arena_fight.start_battle_royale_fight(br_data) then
+			actor:give_money(-bet)
+		else
+			news_manager.send_tip(actor, gt("st_arena_betting_start_failed"), 0, nil, 6000)
+		end
 		return true
 	end)
 end

@@ -655,6 +655,12 @@
 	<string id="st_arena_btn_spectate">
 		<text>Start</text>
 	</string>
+	<string id="st_arena_free_spectator_controls">
+		<text>Free camera: mouse, WASD, Space/Ctrl for height and Shift for speed. Press [%s] to return to the Bar.</text>
+	</string>
+	<string id="st_arena_betting_start_failed">
+		<text>The match could not start. Your bet was not charged.</text>
+	</string>
 	<string id="st_arena_no_bet_selected">
 		<text>You must select a bet on a match before starting.</text>
 	</string>

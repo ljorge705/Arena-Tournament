@@ -443,40 +443,13 @@ cfg = scripts\arena_board_logic.ltx
     return se_obj
 end
 
-local balcony_respawned = false
 local board_respawned = false
-local board_id, balcony_id
+local board_id
 
 function reset_arena_object_cache()
-    board_id, balcony_id = nil, nil
+    board_id = nil
     board_respawned = false
-    balcony_respawned = false
     reset_companion_board_cache()
-end
-
-function spawn_balcony()
-    -- Coordenadas exactas originales de la carpeta old
-    local pos = vector():set(140.1, -13.51, 102.2)
-    local lvid = xcvb_arena_factory.legacy_vertex(40551)
-    local gvid = 1710
-    if level and level.name and level.name() == "l05_bar" and level.vertex_id then
-        local v = level.vertex_id(pos)
-        if v and v < 2^32 - 1 then
-            lvid = v
-        end
-    end
-    local se_obj = alife_create("xcvb_arena_balcony", pos, lvid, gvid)
-    if not se_obj then return end
-    
-    local data = utils_stpk.get_physic_data(se_obj)
-    data.custom_data = [[
-[collide]
-ignore_static
-ignore_small_objects
-]]
-    utils_stpk.set_physic_data(data, se_obj)
-    se_obj.angle = vector():set(0, -1.5708, 0)
-    return se_obj
 end
 
 local retired_arena_npcs = setmetatable({}, {__mode="k"})
@@ -511,15 +484,9 @@ function check_and_spawn_board()
     if not sim then return end
 
     local board = board_id and sim:object(board_id)
-    local balcony = balcony_id and sim:object(balcony_id)
-    if board and board:section_name() == "xcvb_arena_board"
-       and balcony and balcony:section_name() == "xcvb_arena_balcony" then
-        return
-    end
-    
+    if board and board:section_name() == "xcvb_arena_board" then return end
+
     local board_found = false
-    local balcony_found = false
-    
     iterate_alife(function(se)
         local sec = se:section_name()
         if sec == "xcvb_arena_board" then
@@ -530,12 +497,8 @@ function check_and_spawn_board()
                 board_id = se.id
             end
         elseif sec == "xcvb_arena_balcony" then
-            if not balcony_respawned then
-                alife_release(se)
-            else
-                balcony_found = true
-                balcony_id = se.id
-            end
+            -- Remove balcony objects serialized by previous releases.
+            alife_release(se)
         end
     end)
     
@@ -545,12 +508,6 @@ function check_and_spawn_board()
         board_respawned = obj ~= nil
     end
 
-    -- Genera el balcon limpio una sola vez por sesion para no tirarte al vacio durante el loop de 4 segundos
-    if not balcony_respawned or not balcony_found then
-        local obj = spawn_balcony()
-        balcony_id = obj and obj.id
-        balcony_respawned = obj ~= nil
-    end
 end
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -918,13 +875,6 @@ end
 
 local function legacy_vertex(id)
     return xcvb_arena_factory and xcvb_arena_factory.legacy_vertex(id) or id
-end
-
-function get_actor_arena_pos()
-    local pos = vector():set(141.6, -13.35, 102.1)
-    local lvid = 37386
-    local gvid = 1710
-    return pos, legacy_vertex(lvid), gvid
 end
 
 local ARENA_SPAWN_SITES = {
@@ -3396,7 +3346,6 @@ function clean_arena_corpses()
                             or string.find(sec, "restrictor")
                             or string.find(sec, "physic_object")
                             or string.find(sec, "arena_board")
-                            or string.find(sec, "arena_balcony")
                             or string.find(sec, "xcvb_")
                             or (clsid and (cls == clsid.obj_physic or cls == clsid.inventory_box_s))
 
@@ -7527,7 +7476,7 @@ function get_actor_true_community()
 end
 
 function is_any_arena_fight_active()
-    if not (db and db.actor and xcvb_arena_runtime and xcvb_arena_runtime.is_combat_position(db.actor:position())) then return false end
+    if not (db and db.actor and xcvb_arena_runtime and xcvb_arena_runtime.contains(db.actor:position())) then return false end
     -- Fuera del nivel del Bar (donde radica la Arena), jamás hay combate de arena
     if not (level and level.name and level.name() == "l05_bar") then
         return false

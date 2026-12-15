@@ -655,6 +655,12 @@
 	<string id="st_arena_btn_spectate">
 		<text>Comenzar</text>
 	</string>
+	<string id="st_arena_free_spectator_controls">
+		<text>Cámara libre: ratón, WASD, Espacio/Ctrl para subir y bajar y Shift para acelerar. Pulsa [%s] para volver al Bar.</text>
+	</string>
+	<string id="st_arena_betting_start_failed">
+		<text>No se pudo iniciar la pelea. No se cobró la apuesta.</text>
+	</string>
 	<string id="st_arena_no_bet_selected">
 		<text>Debes seleccionar una apuesta en alg&#250;n combate antes de comenzar.</text>
 	</string>

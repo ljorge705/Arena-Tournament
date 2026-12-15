@@ -14,7 +14,7 @@
 
 	<!-- Title & Header -->
 
-	<title_main x="70" y="30" width="230" height="24">
+	<title_main x="70" y="29" width="345" height="22">
 
 		<text r="240" g="210" b="120" font="graffiti22" align="l" vert_align="c">st_arena_title</text>
 
@@ -22,15 +22,15 @@
 
 
 
-	<player_rank x="70" y="52" width="230" height="18">
+	<player_rank x="70" y="52" width="345" height="18">
 
-		<text r="200" g="200" b="200" font="letterica18" align="l" vert_align="c"></text>
+		<text r="200" g="200" b="200" font="letterica16" align="l" vert_align="c"></text>
 
 	</player_rank>
 
 
 
-	<player_record x="70" y="70" width="230" height="18">
+	<player_record x="70" y="72" width="345" height="18">
 
 		<text r="140" g="220" b="140" font="letterica16" align="l" vert_align="c"></text>
 
@@ -40,7 +40,7 @@
 
 	<!-- Mode Switch Buttons -->
 
-	<practice_btn x="305" y="62" width="160" height="24" check_mode="0">
+	<practice_btn x="426" y="62" width="168" height="24" check_mode="0">
 
 		<text font="letterica16">st_arena_btn_practice</text>
 
@@ -48,7 +48,7 @@
 
 	</practice_btn>
 
-	<mode_btn x="470" y="30" width="160" height="28" check_mode="0">
+	<mode_btn x="610" y="30" width="168" height="28" check_mode="0">
 
 		<text font="letterica16">st_arena_mode_spectator</text>
 
@@ -56,7 +56,7 @@
 
 	</mode_btn>
 
-	<beta_btn x="635" y="30" width="167" height="28" check_mode="0">
+	<beta_btn x="794" y="30" width="168" height="28" check_mode="0">
 
 		<text font="letterica16">st_arena_btn_beta</text>
 
@@ -68,7 +68,7 @@
 
 	<!-- Night Mode Button (Main Screen) & Device Selector -->
 
-	<btn_night_mode x="470" y="62" width="160" height="24" check_mode="0">
+	<btn_night_mode x="610" y="62" width="168" height="24" check_mode="0">
 
 		<text font="letterica16" align="c" vert_align="c">st_arena_btn_night_mode</text>
 
@@ -76,14 +76,14 @@
 
 	</btn_night_mode>
 
-	<btn_night_device x="635" y="62" width="167" height="24" check_mode="0">
+	<btn_night_device x="794" y="62" width="168" height="24" check_mode="0">
 
 		<text font="letterica16" align="c" vert_align="c">st_arena_btn_night_device</text>
 
 		<texture>ui_inGame2_Mp_bigbuttone</texture>
 
 	</btn_night_device>
-    <btn_enemy_type x="470" y="30" width="160" height="28" check_mode="0">
+    <btn_enemy_type x="610" y="30" width="168" height="28" check_mode="0">
         <text r="100" g="220" b="255" font="letterica16" align="c" vert_align="c">S.T.A.L.K.E.R - MUTANTS</text>
         <texture>ui_inGame2_Mp_bigbuttone</texture>
         <text_color>
@@ -93,7 +93,7 @@
             <d r="100" g="115" b="120" a="255"/>
         </text_color>
     </btn_enemy_type>
-	<btn_map x="305" y="30" width="160" height="28" check_mode="0">
+	<btn_map x="426" y="30" width="168" height="28" check_mode="0">
 
 		<text r="255" g="165" b="55" font="letterica16" align="c" vert_align="c"></text>
 
@@ -1300,7 +1300,7 @@
 
 
 
-		<!-- start / go to balcony btn -->
+		<!-- start spectator match -->
 
 		<start_btn x="460" y="572" width="240" height="36" check_mode="0">
 
