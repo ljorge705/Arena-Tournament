@@ -1,0 +1,285 @@
+-- Shared team portraits for the betting table and the spectator camera.
+local gt = game.translate_string
+
+function set_portrait(icon, team_key, x, y, size)
+    if not team_key then
+        icon:Show(false)
+        return
+    end
+    local texture
+    if team_key:match("^encyclopedia_mutants_") then
+        texture = team_key .. "_image"
+    elseif team_key == "zombied" then
+        texture = "ui_new_game_btn_zombied_h"
+    else
+        texture = "ui_mm_faction_" .. team_key
+    end
+    local ratio = utils_xml and utils_xml.screen_ratio and utils_xml.screen_ratio() or 1
+    local width = math.min(size, math.floor(size * ratio + 0.5))
+    icon:InitTexture(texture)
+    icon:SetStretchTexture(true)
+    icon:SetWndSize(vector2():set(width, size))
+    icon:SetWndPos(vector2():set(x + (size - width) / 2, y))
+    icon:Show(true)
+end
+
+function team_color(index)
+    if index == 1 then return GetARGB(255, 255, 146, 125) end
+    if index == 2 then return GetARGB(255, 108, 219, 235) end
+    if index == 3 then return GetARGB(255, 154, 229, 135) end
+    return GetARGB(255, 255, 210, 104)
+end
+
+function battle_team(key, mutants)
+    if mutants then
+        return xcvb_arena_utils.get_mutant_team_str(key), xcvb_arena_utils.get_mutant_name(key)
+    end
+    return key, xcvb_arena_utils.get_faction_name(key)
+end
+
+local function build_side(xml, root, index, squad, x, key, label, stake)
+    local side = {id = squad.id, slots = {}, by_id = {}, key = key, label = label}
+    local panel = xml:InitStatic("bet_side", root)
+    side.panel = panel
+    local color = team_color(index)
+    panel:SetWndPos(vector2():set(x, 18))
+    xml:InitStatic("bet_side:stripe", panel):SetTextureColor(color)
+
+    local team = gt("st_arena_team" .. index)
+    set_portrait(xml:InitStatic("bet_side:icon", panel), key, 8, 8, 36)
+    local name = xml:InitTextWnd("bet_side:name", panel)
+    name:SetEllipsis(true)
+    name:SetText(label or team)
+    name:SetTextColor(color)
+    xml:InitTextWnd("bet_side:team", panel):SetText(team)
+    side.count = xml:InitTextWnd("bet_side:count", panel)
+    if stake and stake > 0 then
+        xml:InitTextWnd("bet_side:stake", panel):SetText(gt("st_arena_bet") .. " " .. stake .. " RU")
+    end
+
+    -- Keep each slot tied to its initial member ID, even when squad iteration
+    -- order changes after a kill. Never retain game object pointers between ticks.
+    local total = squad:npc_count()
+    local columns = total > 10 and 3 or math.min(total, 2)
+    local pitch = 234 / columns
+    panel:SetWndSize(vector2():set(250, 54 + math.ceil(total / columns) * 23))
+    for member in squad:squad_members() do
+        local n = #side.slots
+        local cell = xml:InitStatic("bet_cell", panel)
+        cell:SetWndPos(vector2():set(8 + (n % columns) * pitch, 49 + math.floor(n / columns) * 23))
+        local track = xml:InitStatic("bet_cell:track", cell)
+        local slot = {
+            number = n + 1,
+            last = -1,
+            bar = xml:InitStatic("bet_cell:bar", cell),
+            value = xml:InitTextWnd("bet_cell:value", cell),
+            width = pitch - 6,
+        }
+        xml:InitTextWnd("bet_cell:number", cell):SetText(string.format("%02d", n + 1))
+        cell:SetWndSize(vector2():set(slot.width, 20))
+        track:SetWndSize(vector2():set(slot.width, 4))
+        slot.value:SetWndPos(vector2():set(slot.width - 48, 0))
+        side.slots[n + 1] = slot
+        side.by_id[member.id] = slot
+    end
+    return side
+end
+
+local function health_percent(id)
+    local npc = level.object_by_id(id)
+    local hp
+    if npc then
+        if not npc:alive() then return 0 end
+        local maximum = npc:max_health()
+        hp = npc.health / (maximum > 0 and maximum or 1)
+    else
+        -- The server squad exists before all its members come online.
+        local se = alife_object(id)
+        if not se then return nil end
+        if not se:alive() then return 0 end
+        hp = se:health()
+    end
+    return math.max(1, math.min(100, math.floor(hp * 100 + 0.5)))
+end
+
+local function draw_health(slot, hp)
+    if slot.last == hp then return end
+    slot.last = hp
+    local tint = not hp and GetARGB(255, 165, 170, 175)
+        or hp == 0 and GetARGB(255, 145, 145, 145)
+        or hp <= 25 and GetARGB(255, 255, 106, 90)
+        or hp <= 55 and GetARGB(255, 255, 198, 88)
+        or GetARGB(255, 142, 224, 138)
+    slot.value:SetText(hp and (hp .. "%") or "--")
+    slot.value:SetTextColor(tint)
+    slot.bar:Show(hp ~= nil and hp > 0)
+    if hp and hp > 0 then
+        slot.bar:SetWndSize(vector2():set(math.max(1, slot.width * hp / 100), 4))
+        slot.bar:SetTextureColor(tint)
+    end
+end
+
+local function refresh_side(side)
+    for _, slot in ipairs(side.slots) do slot.hp = 0 end
+    local squad = alife_object(side.id)
+    if squad and squad.squad_members then
+        for member in squad:squad_members() do
+            local slot = side.by_id[member.id]
+            if slot then slot.hp = health_percent(member.id) end
+        end
+    end
+    local alive = 0
+    for _, slot in ipairs(side.slots) do
+        local hp = slot.hp
+        if hp ~= 0 then alive = alive + 1 end
+        draw_health(slot, hp)
+    end
+    if side.alive ~= alive then
+        side.alive = alive
+        side.count:SetText(string.format(gt("st_arena_bet_alive"), alive, #side.slots))
+    end
+end
+
+local function build_focus(xml, root)
+    local panel = xml:InitStatic("bet_focus", root)
+    local focus = {
+        panel = panel,
+        stripe = xml:InitStatic("bet_focus:stripe", panel),
+        icon = xml:InitStatic("bet_focus:icon", panel),
+        team = xml:InitTextWnd("bet_focus:team", panel),
+        name = xml:InitTextWnd("bet_focus:name", panel),
+        value = xml:InitTextWnd("bet_focus:value", panel),
+        width = 224,
+    }
+    xml:InitStatic("bet_focus:track", panel)
+    focus.bar = xml:InitStatic("bet_focus:bar", panel)
+    focus.name:SetEllipsis(true)
+    panel:Show(false)
+    return focus
+end
+
+local function identify(npc, side)
+    local section = npc:section()
+    if IsStalker and IsStalker(npc) then
+        local name = npc:character_name()
+        local key = xcvb_arena_utils.get_team_str({section}) or side.key
+        return key, name and name ~= "" and name or side.label
+    end
+    local species = xcvb_arena_utils.get_mutant_species(section)
+    if species then return battle_team(species, true) end
+    return side.key, side.label
+end
+
+local function refresh_focus(hud, director, sampled)
+    local focus = hud.focus
+    local entry = director and not director.finished
+        and (director.mode == "follow" or director.mode == "pov")
+        and director.roster[director.index]
+    local side = entry and hud.sides[entry.team]
+    local slot = side and side.by_id[entry.id]
+    if not slot then
+        if focus.id then focus.panel:Show(false) end
+        focus.id = nil
+        return
+    end
+
+    if focus.id ~= entry.id then
+        local npc = level.object_by_id(entry.id)
+        if not npc or not npc:alive() then
+            focus.panel:Show(false)
+            focus.id = nil
+            return
+        end
+        local color = team_color(entry.team)
+        local key, name = identify(npc, side)
+        set_portrait(focus.icon, key, 7, 6, 26)
+        focus.stripe:SetTextureColor(color)
+        focus.team:SetTextColor(color)
+        focus.team:SetText(string.format(gt("st_arena_focus_number"), entry.team, slot.number))
+        focus.name:SetText(name or gt("st_arena_team" .. entry.team))
+        focus.id = entry.id
+        focus.panel:Show(true)
+    elseif not sampled then
+        return
+    end
+    -- Only query the observed fighter when the roster is hidden or the
+    -- camera switches targets between samples.
+    if sampled and hud.teams_visible then
+        draw_health(focus, slot.hp)
+    else
+        draw_health(focus, health_percent(entry.id))
+    end
+end
+
+function refresh(hud, director)
+    if not hud.visible then return end
+    local now = time_global()
+    local sampled = now >= hud.next_update
+    if sampled then
+        hud.next_update = now + 200
+        if hud.teams_visible then
+            for _, side in ipairs(hud.sides) do refresh_side(side) end
+        end
+    end
+    refresh_focus(hud, director, sampled)
+end
+
+function stats_enabled()
+    local setting = xcvb_arena_main.betting_stats
+    if setting ~= nil then return setting end
+    return xcvb_arena_mcm.get_config("combat_hud") ~= false
+end
+
+local function apply_visibility(hud, director)
+    hud.teams_visible = stats_enabled()
+    hud.visible = hud.teams_visible or xcvb_arena_main.betting_focus_only == true
+    for _, side in ipairs(hud.sides) do side.panel:Show(hud.teams_visible) end
+    if hud.visible then
+        hud.next_update = 0
+        refresh(hud, director)
+        if not hud.attached then
+            get_hud():AddDialogToRender(hud.root)
+            hud.attached = true
+        end
+    end
+    hud.root:Show(hud.visible)
+end
+
+function toggle_stats(hud, director)
+    local main = xcvb_arena_main
+    local full = stats_enabled()
+    main.betting_stats = not full and not main.betting_focus_only
+    main.betting_focus_only = full
+    if hud then apply_visibility(hud, director) end
+end
+
+function show(squads, match, bet_team, bet_amount)
+    local xml = CScriptXmlInit()
+    xml:ParseFile("ui_xcvb_arena_combat_hud.xml")
+    local root = CUIStatic()
+    root:SetWndSize(vector2():set(1024, 768))
+    local hud = {root = root, next_update = 0, sides = {}}
+    local total = #squads
+    local gap = total == 4 and 4 or 12
+    local left = (1024 - (total * 250 + (total - 1) * gap)) / 2
+    for index, squad in ipairs(squads) do
+        local key, label
+        if match.teams then
+            local team = match.teams[index]
+            key, label = battle_team(team.mutant or team.faction, match.submode == "mutants")
+        else
+            key = xcvb_arena_utils.get_team_str(match["team" .. index])
+            label = key and gt(key)
+        end
+        local x = left + (index - 1) * (250 + gap)
+        local stake = index == bet_team and bet_amount or nil
+        hud.sides[index] = build_side(xml, root, index, squad, x, key, label, stake)
+    end
+    hud.focus = build_focus(xml, root)
+    apply_visibility(hud)
+    return hud
+end
+
+function hide(hud)
+    if hud.attached then get_hud():RemoveDialogToRender(hud.root) end
+end

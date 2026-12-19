@@ -559,7 +559,7 @@ end
 -- REPUTATION & FACTION GOODWILL SAFEGUARDS
 --------------------------------------------------------------------------------
 local arena_tracked_factions = {
-    "stalker", "dolg", "freedom", "csky", "ecolog", "killer", "army", "bandit", "renegade", "monolith", "greh", "isg", "duty", "military"
+    "stalker", "dolg", "freedom", "csky", "ecolog", "killer", "army", "bandit", "renegade", "monolith", "greh", "isg", "zombied"
 }
 
 local function snapshot_actor_goodwill()
@@ -582,9 +582,12 @@ local function restore_actor_goodwill(saved_gw)
     end
     local aid = db.actor:id()
     for fac, orig_val in pairs(saved_gw) do
-        local ok, cur_val = pcall(relation_registry.community_goodwill, fac, aid)
-        if ok and type(cur_val) == "number" and cur_val < orig_val then
-            pcall(relation_registry.set_community_goodwill, fac, aid, orig_val)
+        -- Older saves also stored spawn aliases, which are not registry communities.
+        if fac ~= "duty" and fac ~= "military" then
+            local ok, cur_val = pcall(relation_registry.community_goodwill, fac, aid)
+            if ok and type(cur_val) == "number" and cur_val ~= orig_val then
+                pcall(relation_registry.set_community_goodwill, fac, aid, orig_val)
+            end
         end
     end
 end
@@ -592,7 +595,7 @@ end
 local function restore_actor_reputation(saved_rep)
     if saved_rep and db.actor then
         local cur_rep = db.actor:character_reputation()
-        if cur_rep < saved_rep then
+        if cur_rep ~= saved_rep then
             db.actor:change_character_reputation(saved_rep - cur_rep)
         end
     end
@@ -743,6 +746,7 @@ function start_tournament_fight(category, round_id, loadout_class, loadout_tier,
         current_tournament_round_id = nil
         return false
     end
+    xcvb_arena_utils.tournament_weapons = {}
     tournament_enemy_squad_id = enemy_squad.id
     local enemy_cnt = enemy_squad:npc_count()
 
@@ -853,6 +857,7 @@ function end_tournament_fight(is_victory)
         pcall(xcvb_arena_utils.ensure_weapon_raised)
     end
 
+    xcvb_arena_utils.tournament_weapons = {}
     if tournament_enemy_squad_id then
         xcvb_arena_utils.clean_tournament_squad(tournament_enemy_squad_id)
         tournament_enemy_squad_id = nil
@@ -988,8 +993,16 @@ local function hide_spectator_interaction_dots(camera)
     pcall(dotmarks.show_interaction_dots, false)
 end
 
-local function restore_spectator_interaction_dots()
+local function restore_spectator_ui()
     local camera = spectator_camera
+    if camera and camera.director then
+        pcall(xcvb_arena_spectator.restore, camera.director)
+        camera.director = nil
+    end
+    if camera and camera.betting_hud then
+        pcall(xcvb_arena_betting.hide, camera.betting_hud)
+        camera.betting_hud = nil
+    end
     local settings = camera and camera.dotmarks_settings
     local dotmarks = settings and rawget(_G, "ui_hud_dotmarks")
     if dotmarks and dotmarks.cfg == settings and settings.hide_interaction_dots == true then
@@ -1015,9 +1028,34 @@ local function start_spectator_camera(factory_bounds, battle_royale)
     hide_spectator_interaction_dots(camera)
 end
 
+local function attach_betting_hud(camera, squads, match, bet_team, bet_amount)
+    local ready, director = pcall(xcvb_arena_spectator.create, squads, bet_team)
+    if ready then
+        camera.director = director
+    else
+        printe("! xcvb arena: Cannot initialize spectator views: %s", tostring(director))
+    end
+    local hud_ok, hud = pcall(xcvb_arena_betting.show, squads, match, bet_team, bet_amount)
+    if hud_ok then
+        camera.betting_hud = hud
+    else
+        printe("! xcvb arena: Betting HUD unavailable: %s", tostring(hud))
+    end
+end
+
+local function spectator_victory(camera, winner, victim)
+    if not camera then return end
+    camera.winner = winner
+    local ok, err = pcall(xcvb_arena_spectator.finish, camera.director, victim and victim.id, camera.pos)
+    if not ok then
+        pcall(xcvb_arena_spectator.restore, camera.director)
+        printe("! xcvb arena: Final shot unavailable: %s", tostring(err))
+    end
+end
+
 local function stop_spectator_camera()
     if not spectator_camera then return end
-    restore_spectator_interaction_dots()
+    restore_spectator_ui()
     spectator_camera = nil
     pcall(level.remove_cam_custom_position_direction)
     RemoveTimeEvent("allow_relation_update_e", "allow_relation_update_a")
@@ -1038,6 +1076,16 @@ local function update_spectator_camera()
     local dt = math.min(0.05, math.max(0, (now - camera.tick) / 1000))
     camera.tick = now
 
+    if camera.director then
+        local ok, handled = pcall(xcvb_arena_spectator.update, camera.director, camera)
+        if ok and handled then return end
+        if not ok then
+            pcall(xcvb_arena_spectator.restore, camera.director)
+            camera.director = nil
+            printe("! xcvb arena: Reverting to free camera: %s", tostring(handled))
+        end
+    end
+
     local forward = camera_key(DIK_keys.DIK_W) - camera_key(DIK_keys.DIK_S)
     local right = camera_key(DIK_keys.DIK_D) - camera_key(DIK_keys.DIK_A)
     local up = camera_key(DIK_keys.DIK_SPACE) - camera_key(DIK_keys.DIK_LCONTROL)
@@ -1057,6 +1105,7 @@ function spectator_mouse_move(dx, dy, disabled, flags)
     flags.ret_value = true
     if disabled then return end
     local camera = spectator_camera
+    if camera.director and camera.director.mode ~= "free" then return end
     camera.heading = (camera.heading - dx * 0.003) % (2 * math.pi)
     camera.pitch = math.max(-1.55, math.min(1.55, camera.pitch - dy * 0.003))
 end
@@ -1065,12 +1114,52 @@ function spectator_key_hold(key, bind, disabled, flags)
     if spectator_camera and flags then flags.ret_value = false end
 end
 
+local function spectator_view_key()
+    local key = DIK_keys.DIK_C or 46
+    if tonumber(xcvb_arena_mcm.get_config("panic_key")) == key then
+        return DIK_keys.DIK_V or 47
+    end
+    return key
+end
+
+local function change_spectator_view(step)
+    local director = spectator_camera.director
+    if not director then return end
+    local previous = director.mode
+    local mode = xcvb_arena_spectator.change(director, step)
+    if mode and mode ~= previous then
+        news_manager.send_tip(db.actor, gt("st_arena_camera_" .. mode), 0, nil, 1800)
+    end
+end
+
 function spectator_mouse_wheel(direction, flags)
-    if spectator_camera and flags then flags.ret_value = false end
+    if not spectator_camera or not flags then return end
+    flags.ret_value = false
+    local delta = tonumber(direction)
+    if delta and delta ~= 0 then change_spectator_view(delta > 0 and 1 or -1) end
+end
+
+local function spectator_stats_key()
+    local key = DIK_keys.DIK_H or 35
+    if tonumber(xcvb_arena_mcm.get_config("panic_key")) == key then
+        return DIK_keys.DIK_J or 36
+    end
+    return key
 end
 
 local function spectator_exit_hint()
-    return string.format(gt("st_arena_free_spectator_controls"), get_panic_key_label())
+    local director = spectator_camera and spectator_camera.director
+    local hint = string.format(gt("st_arena_spectator_exit"), get_panic_key_label())
+    if director then
+        hint = hint .. " " .. string.format(gt("st_arena_camera_hint"), DIK_NAMES[spectator_view_key()])
+    end
+    if not director or director.mode == "free" then
+        hint = hint .. " " .. gt("st_arena_free_spectator_controls")
+    end
+    if spectator_camera and spectator_camera.betting_hud then
+        hint = hint .. " " .. string.format(gt("st_arena_stats_hint"), DIK_NAMES[spectator_stats_key()])
+    end
+    return hint
 end
 
 local function setup_arena_spectator_lighting(event_prefix)
@@ -1121,8 +1210,9 @@ local function populate_betting_team(squad, sections, multiplier, pos, lvid, gvi
         end
     end
     local count = squad:npc_count()
-    if count == 0 or (factory_site and count ~= #sections * (multiplier or 1)) then
-        error("incomplete spectator squad")
+    local expected = #sections * (multiplier or 1)
+    if count ~= expected then
+        error(string.format("incomplete spectator squad (%d/%d): %s", count, expected, table.concat(sections, ", ")))
     end
     squad:set_squad_relation()
     squad:refresh()
@@ -1152,7 +1242,9 @@ function start_arena_fight(bout_idx)
     end
     local b_idx = bout_idx or xcvb_arena_main.selected_spec_bout or 1
     local main_t = xcvb_arena_main.arena_main_t[b_idx]
-    if not main_t or not main_t.team1 or #main_t.team1 == 0 or not main_t.team2 or #main_t.team2 == 0 then
+    if not main_t or not xcvb_arena_utils.is_betting_team_ready(main_t.team1)
+        or not xcvb_arena_utils.is_betting_team_ready(main_t.team2) then
+        printe("! xcvb arena: No valid roster for betting bout %s", tostring(b_idx))
         return false
     end
     if not spectator_camera_supported() then
@@ -1230,6 +1322,7 @@ function start_arena_fight(bout_idx)
     if not factory then setup_arena_spectator_lighting("arena_spec_lights") end
 
     local camera = spectator_camera
+    attach_betting_hud(camera, {squad1, squad2}, main_t, xcvb_arena_main.team_bet, xcvb_arena_main.bet_amount)
     next_spec_check = time_global() + 6000
     CreateTimeEvent("allow_relation_update_e", "allow_relation_update_a", 1, function()
         if camera and spectator_camera ~= camera then return true end
@@ -1419,14 +1512,14 @@ function start_battle_royale_fight(br_data)
         printe("! xcvb arena: Battle Royale requires the custom camera and mouse input APIs")
         return false
     end
+    local rosters, missing = xcvb_arena_utils.get_battle_rosters(br_data)
+    if not rosters then
+        printe("! xcvb arena: Invalid Battle Royale roster for team %s", tostring(missing))
+        return false
+    end
     if br_data.submode ~= "mutants" then
         local factions = {}
-        for i = 1, (br_data.num_teams or 0) do
-            local team = br_data.teams and br_data.teams[i]
-            if team and team.faction then
-                factions[#factions + 1] = team.faction
-            end
-        end
+        for i, team in ipairs(rosters) do factions[i] = team.faction end
         if not xcvb_arena_utils.are_battle_royale_factions_hostile(factions) then
             news_manager.send_tip(db.actor, gt("st_arena_bc_invalid_factions"), 0, nil, 8000)
             return
@@ -1453,7 +1546,7 @@ function start_battle_royale_fight(br_data)
     battle_royale_last_status = ""
     next_br_status = 0
 
-    local num_teams = br_data.num_teams or 4
+    local num_teams = #rosters
     battle_royale_bet_team = br_data.bet_team or 0
     battle_royale_reward = br_data.reward or 0
 
@@ -1468,40 +1561,32 @@ function start_battle_royale_fight(br_data)
     local camera = spectator_camera
 
     local is_mutants_mode = (battle_royale_submode == "mutants")
+    local squads = {}
 
     local spawn_ok, spawn_err = pcall(function()
         for i = 1, num_teams do
-            local t_info = br_data.teams and br_data.teams[i]
-            local fac = (t_info and (t_info.mutant or t_info.faction)) or (is_mutants_mode and "snork" or "stalker")
-            battle_royale_team_faction[i] = fac
-            local mult = (t_info and t_info.mult) or 1
-            if mult < 1 then mult = 1 end
-
-            local is_mutant = is_mutants_mode or (fac == "mutant")
-            local sec = is_mutant and ("arena_mutant_team_" .. i) or ("arena_stalker_team_" .. i)
+            local team = rosters[i]
+            battle_royale_team_faction[i] = team.mutant or team.faction
+            local sec = (is_mutants_mode and "arena_mutant_team_" or "arena_stalker_team_") .. i
             local pos, lvid, gvid = xcvb_arena_utils.get_battle_royale_pos(i, num_teams)
 
             local squad = alife_create(sec, pos, lvid, gvid)
             if not squad then error("failed to create Battle Royale squad " .. i) end
+            squads[i] = squad
             battle_royale_squad_ids[i] = squad.id
 
-            local member_secs = t_info and t_info.members
-            if not member_secs or #member_secs == 0 then
-                if is_mutants_mode then
-                    member_secs, _ = xcvb_arena_utils.get_squad_for_mutant(fac)
-                else
-                    member_secs, _ = xcvb_arena_utils.get_squad_for_faction(fac, 3)
-                end
-            end
-
-            for m_idx = 1, mult do
-                for _, sec_name in ipairs(member_secs) do
+            for m_idx = 1, team.mult do
+                for _, sec_name in ipairs(team.members) do
                     local offset_pos = vector():set(pos.x + math.random(-4, 4), pos.y, pos.z + math.random(-4, 4))
                     squad:add_squad_member(sec_name, offset_pos, lvid, gvid)
                 end
             end
 
-            if squad:npc_count() == 0 then error("empty Battle Royale squad " .. i) end
+            local expected = #team.members * team.mult
+            if squad:npc_count() ~= expected then
+                error(string.format("incomplete Battle Royale team %d (%d/%d): %s", i,
+                    squad:npc_count(), expected, table.concat(team.members, ", ")))
+            end
             squad:set_squad_relation()
             squad:refresh()
             pin_spectator_squad(squad)
@@ -1515,6 +1600,7 @@ function start_battle_royale_fight(br_data)
         end_battle_royale(0)
         return false
     end
+    attach_betting_hud(camera, squads, br_data, battle_royale_bet_team, br_data.bet_amount)
     setup_arena_spectator_lighting("arena_br_lights")
 
     CreateTimeEvent("allow_br_relation_update_e", "allow_br_relation_update_a", 1, function()
@@ -1534,7 +1620,7 @@ function start_battle_royale_fight(br_data)
     return true
 end
 
-local function get_battle_royale_team_count(squad, dying_member_id)
+local function get_betting_team_count(squad, dying_member_id)
     if not squad then return 0 end
     local count = 0
     for member in squad:squad_members() do
@@ -1551,7 +1637,7 @@ local function get_battle_royale_alive_teams(dying_member_id)
     for team_idx, squad_id in pairs(battle_royale_squad_ids) do
         local squad = squad_id and alife_object(squad_id)
         if squad then
-            if get_battle_royale_team_count(squad, dying_member_id) > 0 then
+            if get_betting_team_count(squad, dying_member_id) > 0 then
                 alive_teams[#alive_teams + 1] = team_idx
             end
         end
@@ -1560,11 +1646,11 @@ local function get_battle_royale_alive_teams(dying_member_id)
     return alive_teams
 end
 
-local function get_battle_royale_status()
+local function get_battle_royale_status(dying_member_id)
     local status = {}
     for team_idx, squad_id in pairs(battle_royale_squad_ids) do
         local squad = squad_id and alife_object(squad_id)
-        local count = get_battle_royale_team_count(squad)
+        local count = get_betting_team_count(squad, dying_member_id)
         if count > 0 then
             local fac_key = battle_royale_team_faction[team_idx] or "stalker"
             local name = (battle_royale_submode == "mutants")
@@ -2544,6 +2630,15 @@ function actor_on_update()
             leave_spectator_camera()
             return
         end
+        local hud = spectator_camera.betting_hud
+        if hud and hud.visible then
+            local updated, reason = pcall(xcvb_arena_betting.refresh, hud, spectator_camera.director)
+            if not updated then
+                printe("! xcvb arena: Betting HUD update failed: %s", tostring(reason))
+                pcall(xcvb_arena_betting.hide, hud)
+                spectator_camera.betting_hud = nil
+            end
+        end
     end
     -- Run before mode-specific early returns and the throttled AI checks.
     if is_medic_rescuing then
@@ -2619,6 +2714,15 @@ function actor_on_update()
     next_arena_logic_update = tg_cur + 200
 
     if is_intro_camera_active() then return end
+
+    if spectator_camera and not spectator_camera.winner then
+        if spectator_active and not spec_fight_ending and not spectator_fight_closed then
+            xcvb_arena_utils.update_betting_wounded(spectator_camera, {squad_team_1_id, squad_team_2_id}, tg_cur)
+        elseif battle_royale_active and battle_royale_submode ~= "mutants"
+            and not battle_royale_ending and not battle_royale_closed then
+            xcvb_arena_utils.update_betting_wounded(spectator_camera, battle_royale_squad_ids, tg_cur)
+        end
+    end
 
     if tournament_active then
         local rescue_enabled = xcvb_arena_mcm.get_config("medic_rescue")
@@ -2783,7 +2887,9 @@ function actor_on_update()
         if tg > hit_timer then
             hit_timer = tg + 2000
             xcvb_arena_utils.setup_battle_royale_relations(battle_royale_squad_ids)
-            if next_br_status == 0 or tg > next_br_status then
+            if (next_br_status == 0 or tg > next_br_status)
+                and not (spectator_camera and spectator_camera.betting_hud)
+                and xcvb_arena_betting.stats_enabled() then
                 next_br_status = tg + 15000
                 local status = get_battle_royale_status()
                 if status ~= "" and status ~= battle_royale_last_status then
@@ -2830,6 +2936,14 @@ function on_before_key_press(key, bind, dis, flags)
         if flags then flags.ret_value = false end
         if tonumber(key) == tonumber(panic_key) then
             leave_spectator_camera()
+        elseif not dis and tonumber(key) == spectator_view_key() then
+            change_spectator_view()
+        elseif not dis and tonumber(key) == (DIK_keys.DIK_LEFT or 203) then
+            change_spectator_view(-1)
+        elseif not dis and tonumber(key) == (DIK_keys.DIK_RIGHT or 205) then
+            change_spectator_view(1)
+        elseif not dis and tonumber(key) == spectator_stats_key() and spectator_camera.betting_hud then
+            xcvb_arena_betting.toggle_stats(spectator_camera.betting_hud, spectator_camera.director)
         end
         return
     end
@@ -3004,8 +3118,45 @@ function on_enemy_eval(npc, enemy, flags)
     end
 end
 
+-- Unlike the A-Life squad, the engine group shares personal goodwill changes
+-- on ATTACK and KILL. Keep temporary fighters out of the Bar's groups (0/1).
+-- X-Ray supports groups 0..31. Preserve the NPC's real faction, team and squad.
+local function isolate_fighter(npc)
+    if not npc:alive() then return end
+    npc:set_sympathy(0)
+    if npc:group() ~= 31 then
+        npc:change_team(npc:team(), npc:squad(), 31)
+    end
+end
+
+local function arena_participant(npc)
+    return npc and xcvb_arena_utils.arena_spawned_combatant_ids[npc:id()]
+        and level.name() == "l05_bar" and is_fight_in_progress()
+end
+
+function npc_on_net_spawn(npc)
+    if not npc or not is_fight_in_progress() then return end
+    local squad = get_object_squad(npc)
+    local section = squad and squad:section_name()
+    if section and (section == "arena_tournament_enemy_squad" or section:match("^arena_stalker_team_[1-4]$")) then
+        isolate_fighter(npc)
+    end
+end
+
+-- A surface NPC investigating an arena corpse can otherwise turn its entire
+-- squad against the killer, independently of community goodwill.
+function npc_on_eval_danger(npc, flags)
+    if not (npc and flags and is_fight_in_progress()) or arena_participant(npc) then return end
+    local danger = npc:best_danger()
+    if danger and danger:type() == danger_object.entity_corpse and arena_participant(danger:object()) then
+        flags.ret_value = false
+    end
+end
+
 function npc_on_before_hit(npc, s_hit)
     if not (npc and s_hit) then return end
+    -- A-Life can reassign the engine group after the initial network spawn.
+    if arena_participant(npc) then isolate_fighter(npc) end
 
     -- Ignore artificial wake-up hits on wounded NPCs to prevent animation interrupt
     if (s_hit.type == hit.strike or s_hit.type == hit.wound) and (s_hit.power or 0) < 0.01 and is_npc_wounded(npc) then
@@ -3368,14 +3519,14 @@ function squad_on_npc_death(squad, se_obj, killer)
     end
 
     if HI("xcvb_battle_royale_started") and not battle_royale_ending then
-        local is_br = false
-        for _, s_id in pairs(battle_royale_squad_ids) do
-            if s_id == squad.id then
-                is_br = true
+        local team_index
+        for index, id in pairs(battle_royale_squad_ids) do
+            if id == squad.id then
+                team_index = index
                 break
             end
         end
-        if is_br then
+        if team_index then
             local dying_member_id = se_obj and se_obj.id
             local alive_teams = get_battle_royale_alive_teams(dying_member_id)
 
@@ -3383,7 +3534,7 @@ function squad_on_npc_death(squad, se_obj, killer)
                 battle_royale_ending = true
                 local winner_idx = alive_teams[1]
                 local camera = spectator_camera
-                if camera then camera.winner = winner_idx end
+                spectator_victory(camera, winner_idx, se_obj)
                 local fac_key = battle_royale_team_faction[winner_idx] or "stalker"
                 local name = (battle_royale_submode == "mutants") and xcvb_arena_utils.get_mutant_name(fac_key) or xcvb_arena_utils.get_faction_name(fac_key)
                 local tip_str_id = (battle_royale_submode == "mutants") and "st_arena_mvm_winner_tip" or "st_arena_bc_winner_tip"
@@ -3406,21 +3557,16 @@ function squad_on_npc_death(squad, se_obj, killer)
                     if not camera or camera == spectator_camera then end_battle_royale(0) end
                     return true
                 end)
-            else
-                local eliminated_team = nil
-                for team_idx, s_id in pairs(battle_royale_squad_ids) do
-                    if s_id == squad.id then
-                        eliminated_team = team_idx
-                        break
+            elseif xcvb_arena_betting.stats_enabled() then
+                if get_betting_team_count(squad, dying_member_id) == 0 then
+                    announce_battle_royale_elimination(team_index, #alive_teams)
+                end
+                if not (spectator_camera and spectator_camera.betting_hud) then
+                    local status = get_battle_royale_status(dying_member_id)
+                    if status ~= "" then
+                        battle_royale_last_status = status
+                        news_manager.send_tip(db.actor, string.format(gt("st_arena_bc_status"), status), 0, nil, 6000)
                     end
-                end
-                if eliminated_team then
-                    announce_battle_royale_elimination(eliminated_team, #alive_teams)
-                end
-                local status = get_battle_royale_status()
-                if status ~= "" then
-                    battle_royale_last_status = status
-                    news_manager.send_tip(db.actor, string.format(gt("st_arena_bc_status"), status), 0, nil, 6000)
                 end
             end
             return
@@ -3429,11 +3575,11 @@ function squad_on_npc_death(squad, se_obj, killer)
 
     if HI("xcvb_arena_started") and not spec_fight_ending then
         if squad_team_1_id and squad_team_1_id == squad.id then
-            local remaining1 = squad:npc_count() - 1
+            local remaining1 = get_betting_team_count(squad, se_obj and se_obj.id)
             if remaining1 <= 0 then
                 spec_fight_ending = true
                 local camera = spectator_camera
-                if camera then camera.winner = 2 end
+                spectator_victory(camera, 2, se_obj)
                 news_manager.send_tip(db.actor, gt("st_arena_team_2_won"), 0, nil, 10000)
                 xcvb_arena_utils.arena_fade_in_out(2)
                 local uid = tostring(math.random(100000))
@@ -3443,11 +3589,11 @@ function squad_on_npc_death(squad, se_obj, killer)
                 end)
             end
         elseif squad_team_2_id and squad_team_2_id == squad.id then
-            local remaining2 = squad:npc_count() - 1
+            local remaining2 = get_betting_team_count(squad, se_obj and se_obj.id)
             if remaining2 <= 0 then
                 spec_fight_ending = true
                 local camera = spectator_camera
-                if camera then camera.winner = 1 end
+                spectator_victory(camera, 1, se_obj)
                 news_manager.send_tip(db.actor, gt("st_arena_team_1_won"), 0, nil, 10000)
                 xcvb_arena_utils.arena_fade_in_out(2)
                 local uid = tostring(math.random(100000))
@@ -3494,6 +3640,7 @@ function save_state(m_data)
     m_data.xcvb_battle_royale_reward = battle_royale_reward
     m_data.xcvb_battle_royale_submode = battle_royale_submode
     m_data.xcvb_tournament_enemy_squad_id = tournament_enemy_squad_id
+    m_data.xcvb_tournament_weapons = xcvb_arena_utils.tournament_weapons
     m_data.xcvb_current_tournament_category = current_tournament_category
     m_data.xcvb_current_tournament_round_id = current_tournament_round_id
     m_data.xcvb_temporary_arena_item_ids = xcvb_arena_utils.temporary_arena_item_ids
@@ -3515,7 +3662,7 @@ function save_state(m_data)
 end
 
 function load_state(m_data)
-    restore_spectator_interaction_dots()
+    restore_spectator_ui()
     spectator_camera = nil
     spectator_interrupted = m_data.xcvb_spectator_interrupted == true
         or m_data.xcvb_factory_betting_interrupted == true
@@ -3555,6 +3702,7 @@ function load_state(m_data)
     battle_royale_reward = m_data.xcvb_battle_royale_reward or 0
     battle_royale_submode = m_data.xcvb_battle_royale_submode or "factions"
     tournament_enemy_squad_id = m_data.xcvb_tournament_enemy_squad_id
+    xcvb_arena_utils.tournament_weapons = m_data.xcvb_tournament_weapons or {}
     current_tournament_round_id = m_data.xcvb_current_tournament_round_id
     current_tournament_category = m_data.xcvb_current_tournament_category or (current_tournament_round_id and "stalker" or nil)
     xcvb_arena_utils.temporary_arena_item_ids = m_data.xcvb_temporary_arena_item_ids or {}
@@ -3698,7 +3846,7 @@ end
 function suspend_level()
     if spectator_camera then
         spectator_interrupted = true
-        restore_spectator_interaction_dots()
+        restore_spectator_ui()
         spectator_camera = nil
     end
     if is_fight_in_progress() then interrupted_level = true end
@@ -3709,12 +3857,51 @@ function suspend_level()
     if xcvb_arena_combat_hud then xcvb_arena_combat_hud.hide() end
 end
 
+-- xr_combat_ignore reports even non-lethal hits to xr_bribe by faction only.
+-- Dynamic relations likewise lose the victim ID when calculating diplomacy.
+-- Skip just that side effect during this fighter's event, keeping the game's
+-- hit, death, loot and progression callbacks. Always restore on callback error.
+local arena_event
+local function filter_arena_effect(owner, key, event)
+    local saved = owner and owner[key]
+    if type(saved) ~= "function" then return end
+    owner[key] = function(...)
+        if arena_event ~= event then return saved(...) end
+    end
+    return saved
+end
+
+local function dispatch_arena_event(dispatch, name, participant, ...)
+    -- Nested hits on ordinary NPCs must still have their normal consequences.
+    local previous = arena_event
+    arena_event = participant and name or false
+    local bribe, diplomacy, reputation
+    if previous == nil then
+        bribe = filter_arena_effect(xr_bribe, "npc_on_hit_callback", "npc_on_hit_callback")
+        diplomacy = filter_arena_effect(game_relations, "calculate_relation_change", "npc_on_death_callback")
+        reputation = filter_arena_effect(game_statistics, "increment_reputation", "npc_on_death_callback")
+    end
+    local ok, result = pcall(dispatch, name, ...)
+    if bribe then xr_bribe.npc_on_hit_callback = bribe end
+    if diplomacy then game_relations.calculate_relation_change = diplomacy end
+    if reputation then game_statistics.increment_reputation = reputation end
+    arena_event = previous
+    if not ok then error(result, 0) end
+    return result
+end
+
 -- Intercept only a cancelled arena death before other death callbacks start
 -- camera/menu animations. Normal deaths retain the original callback dispatcher.
 function install_arena_death_dispatch_guard()
     if not (axr_main and axr_main.make_callback) or axr_main.xcvb_arena_death_guard then return end
     local original = axr_main.make_callback
     axr_main.make_callback = function(name,...)
+        if name == "npc_on_hit_callback" or name == "npc_on_death_callback" then
+            local participant = arena_participant(...)
+            if participant or arena_event ~= nil then
+                return dispatch_arena_event(original, name, participant, ...)
+            end
+        end
         if name == "actor_on_before_death" and
             (is_spectator_mode() or is_medic_rescuing or
              ((HI("xcvb_tournament_started") or HI("xcvb_endless_started") or is_endless_mode or is_original_arena_combat()) and
@@ -3735,6 +3922,8 @@ function on_game_start()
     RegisterScriptCallback("actor_on_before_death", actor_on_before_death)
     RegisterScriptCallback("on_enemy_eval", on_enemy_eval)
     RegisterScriptCallback("squad_on_npc_death", squad_on_npc_death)
+    RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
+    RegisterScriptCallback("npc_on_eval_danger", npc_on_eval_danger)
     RegisterScriptCallback("npc_on_before_hit", npc_on_before_hit)
     RegisterScriptCallback("actor_on_before_hit", actor_on_before_hit)
     RegisterScriptCallback("on_before_key_press", on_before_key_press)

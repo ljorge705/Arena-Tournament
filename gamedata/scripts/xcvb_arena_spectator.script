@@ -1,0 +1,356 @@
+-- One controller per bet. Keep IDs and vectors, never engine object pointers.
+local modes = { free = "follow", follow = "pov", pov = "auto", auto = "free" }
+local slow_speed, slow_ms, shot_ms = 0.35, 1650, 4800
+
+function preferred_mode()
+    local mode = xcvb_arena_main.betting_camera_mode
+    return modes[mode] and mode or "free"
+end
+
+function next_mode(mode)
+    return modes[mode] or "free"
+end
+
+function create(squads, bet_team)
+    local state = {mode = preferred_mode(), roster = {}, bet = tonumber(bet_team), shot = 0}
+    for team, squad in ipairs(squads) do
+        for member in squad:squad_members() do
+            table.insert(state.roster, {id = member.id, team = team})
+        end
+    end
+    return state
+end
+
+local function living(entry)
+    local npc = entry and level.object_by_id(entry.id)
+    if npc and npc:alive() then return npc end
+end
+
+local function pick_follow(s, step)
+    local count = #s.roster
+    local start = s.index or (step == -1 and 1 or 0)
+    local preferred = s.index and s.roster[s.index].team or s.bet
+    local fallback
+    for n = 1, count do
+        local i = (start - 1 + n * (step or 1)) % count + 1
+        local entry = s.roster[i]
+        if living(entry) then
+            if step or entry.team == preferred then return i end
+            fallback = fallback or i
+        end
+    end
+    return fallback
+end
+
+-- Search for a close duel only at cuts. Alternate sides and open on the bet.
+local function pick_duel(s)
+    local live = {}
+    for i, entry in ipairs(s.roster) do
+        local npc = living(entry)
+        if npc then
+            live[#live + 1] = {index = i, team = entry.team, pos = npc:position()}
+        end
+    end
+    local previous = s.index and s.roster[s.index].team
+    local first, second, best, preferred
+    for _, a in ipairs(live) do
+        local priority = previous and a.team ~= previous or (not previous and a.team == s.bet)
+        for _, b in ipairs(live) do
+            if a.team ~= b.team then
+                local dx, dy, dz = a.pos.x - b.pos.x, a.pos.y - b.pos.y, a.pos.z - b.pos.z
+                local score = dx*dx + dy*dy + dz*dz
+                if not best or (priority and not preferred) or (priority == preferred and score < best) then
+                    first, second, best, preferred = a.index, b.index, score, priority
+                end
+            end
+        end
+    end
+    return first or (live[1] and live[1].index), second
+end
+
+function change(s, step)
+    if s.finished then return end
+    if step then
+        if s.mode ~= "pov" then s.mode = "follow" end
+        s.index = pick_follow(s, step)
+    else
+        s.mode = next_mode(s.mode)
+        -- Keep the same fighter when moving from chase to first person.
+        if s.mode ~= "pov" then s.index = nil end
+    end
+    s.pov = nil
+    s.enemy, s.angle, s.cut, s.shot = nil, nil, nil, 0
+    return s.mode
+end
+
+-- time_factor controls simulation speed. time_continual is an unscaled clock.
+function restore(s)
+    if not s or not s.previous_speed then return end
+    local console = get_console()
+    local current = tonumber(console:get_string("time_factor"))
+    if current and math.abs(current - slow_speed) < 0.00001 then
+        console:execute("time_factor " .. s.previous_speed)
+    end
+    s.previous_speed = nil
+end
+
+function finish(s, victim_id, eye)
+    if not s or s.finished then return end
+    s.finished = true
+    local now = device():time_continual()
+    if xcvb_arena_main.betting_slowmo ~= false then
+        local console = get_console()
+        local speed = tonumber(console:get_string("time_factor"))
+        if speed and speed > slow_speed then
+            s.previous_speed, s.restore_at = speed, now + slow_ms
+            console:execute("time_factor " .. slow_speed)
+        end
+    end
+    if s.mode ~= "free" then
+        local victim = victim_id and level.object_by_id(victim_id)
+        if victim then
+            s.victim, s.last_center = victim_id, victim:center(false)
+            s.angle, s.cut = nil, now
+            s.final_angle = math.atan2(s.last_center.x - eye.x, s.last_center.z - eye.z)
+        end
+    end
+end
+
+local function select_subject(s, now)
+    local npc = living(s.roster[s.index])
+    if s.mode == "follow" or s.mode == "pov" then
+        if not npc then
+            s.index, s.angle, s.pov = pick_follow(s), nil, nil
+            npc = living(s.roster[s.index])
+        end
+        return npc
+    end
+    local enemy = living(s.roster[s.enemy])
+    local interval = s.enemy and shot_ms or 350 -- Squads may still be coming online.
+    if not npc or not s.cut or now - s.cut >= interval or (s.enemy and not enemy) then
+        s.index, s.enemy = pick_duel(s)
+        s.shot, s.cut, s.angle = s.shot % 3 + 1, now, nil
+        npc, enemy = living(s.roster[s.index]), living(s.roster[s.enemy])
+    end
+    return npc, enemy
+end
+
+-- The horizontal angle here is measured toward +X. X-Ray heading is toward -X.
+local function frame(s, npc, enemy, now)
+    if s.victim then
+        if npc then s.last_center = npc:center(false) end
+        local t = math.min(1, (now - s.cut) / slow_ms)
+        return s.last_center, s.final_angle + 0.38*t, 3.6 - 0.75*t, 1.05 - 0.4*t, 0
+    end
+    local center = npc:center(false)
+    local size = math.max(0.65, math.min(2.2, center.y - npc:position().y))
+    if not enemy then
+        local direction = npc:direction()
+        return center, math.atan2(direction.x, direction.z), 2.6 + size, 0.8 + size*0.45, 0.65
+    end
+    local other = enemy:center(false)
+    local dx, dz = other.x - center.x, other.z - center.z
+    local distance = math.sqrt(dx*dx + dz*dz)
+    local angle = math.atan2(dx, dz)
+    local t = (now - s.cut) / shot_ms
+    if s.shot == 1 then -- high moving overview
+        return center, angle - 0.7 + 0.6*t, 6 - 1.8*t, 4.6 - 1.6*t, math.min(2.4, distance*0.4), angle
+    elseif s.shot == 2 then -- over the shoulder
+        return center, angle + 0.22, 2.2 + size, 1.05, math.min(1.2, distance*0.45), angle
+    end
+    -- Side arc, widening to include the opponent in close quarters.
+    return center, angle + 0.65 + 0.8*t, 4 + math.min(3, distance*0.35), 1.8, math.min(3, distance*0.5), angle
+end
+
+local function clearance(s, center, x, y, z)
+    local length = math.sqrt(x*x + y*y + z*z)
+    if length < 0.05 then return 1 end
+    if not s.ray then
+        s.ray = ray_pick()
+        s.ray:set_flags(rq_target.rqtStatic)
+    end
+    s.ray:set_position(center)
+    s.ray:set_direction(vector():set(x/length, y/length, z/length))
+    s.ray:set_range(length + 0.25)
+    if not s.ray:query() then return 1 end
+    return math.max(0.01, s.ray:get_distance() - 0.25) / length
+end
+
+-- The same head bone used by the AI differs across mutant skeletons.
+-- Keep only its name across frames. Never pass a missing bone ID to X-Ray.
+local function pov_head(npc, view, base, size)
+    if view.bone and npc.bone_id and npc.bone_position then
+        local id = npc:bone_id(view.bone)
+        if id and id >= 0 and id < 65535 then
+            local head = npc:bone_position(id)
+            local x, y, z = head.x - base.x, head.y - base.y, head.z - base.z
+            if y > 0.04 and x*x + y*y + z*z < 36 then return head end
+        end
+    end
+    -- Some custom models have no usable head transform during spawn.
+    return vector():set(base.x, base.y + size*(view.human and 1.72 or 1.25), base.z)
+end
+
+-- The head animation can already be on the far side of a wall. Cast from
+-- the body axis to the eye, the near plane center and all four corners.
+local function protect_view(view, origin, eye, yaw, pitch)
+    local ray, near = view.ray, view.near
+    local screen = device()
+    local h = near*math.tan(math.rad(math.max(30, math.min(120, screen.fov or 75)))*0.5)
+    local w = h / math.max(0.3, screen.aspect_ratio or 0.5625)
+    local sy, cy, sp, cp = math.sin(yaw), math.cos(yaw), math.sin(pitch), math.cos(pitch)
+    local fx, fy, fz = -sy*cp*near, sp*near, cy*cp*near
+    local rx, rz = cy*w, sy*w
+    local ux, uy, uz = sy*sp*h, cp*h, -cy*sp*h
+    ray:set_position(origin)
+
+    local function probe(x, y, z)
+        local dx, dy, dz = eye.x + x - origin.x, eye.y + y - origin.y, eye.z + z - origin.z
+        local dist = math.sqrt(dx*dx + dy*dy + dz*dz)
+        if dist < 0.001 then return end
+        ray:set_direction(view.unit:set(dx/dist, dy/dist, dz/dist))
+        ray:set_range(dist + 0.035)
+        if not ray:query() then return end
+        local hit = ray:get_distance()
+        local n = ray.get_normal and ray:get_normal()
+        if n and n.x*n.x + n.y*n.y + n.z*n.z > 0.9 then
+            -- Push the entire near rectangle to the safe side of the plane.
+            -- Moving along the normal also handles grazing a wall sideways.
+            local extent = math.abs(rx*n.x + rz*n.z) + math.abs(ux*n.x + uy*n.y + uz*n.z)
+            local edge = math.min(0, fx*n.x + fy*n.y + fz*n.z - extent)
+            local t = hit/dist
+            local gap = (eye.x-origin.x-dx*t)*n.x + (eye.y-origin.y-dy*t)*n.y
+                + (eye.z-origin.z-dz*t)*n.z + edge
+            local push = math.max(0, 0.028 - gap)
+            eye:set(eye.x+n.x*push, eye.y+n.y*push, eye.z+n.z*push)
+        else
+            -- Some engine builds do not expose triangle normals.
+            local k = math.max(0, hit - 0.035)/dist
+            eye:set(origin.x+dx*k-x, origin.y+dy*k-y, origin.z+dz*k-z)
+        end
+        return true
+    end
+
+    -- Repeat after a correction to check the other wall of a tight corner.
+    for pass = 1, 2 do
+        local blocked = probe(0,0,0)
+        blocked = probe(fx,fy,fz) or blocked
+        for side = -1, 1, 2 do
+            for top = -1, 1, 2 do
+                blocked = probe(fx+side*rx+top*ux, fy+top*uy, fz+side*rz+top*uz) or blocked
+            end
+        end
+        if not blocked then break end
+    end
+end
+
+local function update_pov(s, camera, npc, dt)
+    local view = s.pov
+    if not view then
+        local bone = ini_sys and ini_sys:r_string_ex(npc:section(), "bone_head")
+        local near = tonumber(get_console():get_string("viewport_near")) or 0.2
+        view = {human = IsStalker and IsStalker(npc), bone = bone or "bip01_head",
+            near = math.max(0.05, math.min(1, near)), ray = ray_pick(), unit = vector(), origin = vector()}
+        view.ray:set_flags(rq_target.rqtStatic)
+        s.pov = view
+    end
+
+    local base = npc:position()
+    local size = math.max(0.16, math.min(2.2, npc:center(false).y - base.y))
+    local head = pov_head(npc, view, base, size)
+    local dir = view.human and npc.head_orientation and npc:head_orientation() or npc:direction()
+    local yaw = math.atan2(-dir.x, dir.z)
+    local pitch = math.atan2(dir.y, math.sqrt(dir.x*dir.x + dir.z*dir.z))
+    local ox, oy, oz = head.x-base.x, head.y-base.y, head.z-base.z
+    if view.yaw then
+        local turn = (yaw - view.yaw + math.pi) % (2*math.pi) - math.pi
+        yaw = view.yaw + turn*(1 - math.exp(-15*dt))
+        pitch = view.pitch + (pitch - view.pitch)*(1 - math.exp(-12*dt))
+        -- Filter animation in body-relative coordinates, not world space.
+        -- Running stays responsive while head bob and lateral sway subside.
+        local decay = math.exp(-10*dt)
+        ox = ox + math.max(-0.09, math.min(0.09, (view.ox-ox)*decay))
+        oy = oy + math.max(-0.10, math.min(0.10, (view.oy-oy)*decay))
+        oz = oz + math.max(-0.09, math.min(0.09, (view.oz-oz)*decay))
+    end
+    view.yaw, view.pitch, view.ox, view.oy, view.oz = yaw, pitch, ox, oy, oz
+
+    local reach = view.human and 0.115 or math.max(0.08, math.min(0.39, size*0.32))
+    local rise = view.human and 0.085 or math.min(0.17, size*0.14)
+    local fx, fy, fz = -math.sin(yaw)*math.cos(pitch), math.sin(pitch), math.cos(yaw)*math.cos(pitch)
+    local x, y, z = base.x+ox+fx*reach, base.y+oy+rise+fy*reach, base.z+oz+fz*reach
+    local eye = camera.pos
+    local origin = view.origin:set(base.x, base.y+size*0.8, base.z)
+    -- Retract immediately, then ease out of cover. Always test the final
+    -- position, including the residual correction from the last frame.
+    local relax = math.exp(-12*dt)
+    eye:set(x+(view.dx or 0)*relax, y+(view.dy or 0)*relax, z+(view.dz or 0)*relax)
+    protect_view(view, origin, eye, yaw, pitch)
+    view.dx, view.dy, view.dz = eye.x-x, eye.y-y, eye.z-z
+    -- If the wall forces the lens behind the face, look just above the
+    -- brow. Recheck the raised position for low ceilings and overhangs.
+    local front = (eye.x-head.x)*fx + (eye.y-head.y)*fy + (eye.z-head.z)*fz + view.near
+    local lift = math.max(0, math.min(1, (reach+0.07-front)/0.12))
+    view.lift = math.max(lift, (view.lift or 0)*relax)
+    if view.lift > 0.01 then
+        eye:set(eye.x, eye.y + view.lift*(rise+0.14), eye.z)
+        protect_view(view, origin, eye, yaw, pitch)
+    end
+    camera.heading, camera.pitch = yaw, pitch
+    level.set_cam_custom_position_direction(eye, vector():set(yaw, pitch, 0))
+end
+
+function update(s, camera)
+    local now = device():time_continual()
+    if s.previous_speed and now >= s.restore_at then restore(s) end
+    if s.mode == "free" then return false end
+    local dt = math.min(0.1, math.max(0, now - (s.tick or now)) / 1000)
+    s.tick = now
+    local npc, enemy
+    if s.victim then
+        npc = level.object_by_id(s.victim)
+    else
+        npc, enemy = select_subject(s, now)
+        if not npc then return true end
+        if s.mode == "pov" and not s.finished then
+            update_pov(s, camera, npc, dt)
+            return true
+        end
+    end
+    local center, angle, radius, height, lead, axis = frame(s, npc, enemy, now)
+    local alpha = s.angle and (1 - math.exp(-8*dt)) or 1
+    axis = axis or angle
+    local old = s.angle or angle
+    s.angle = old + ((angle - old + math.pi) % (2*math.pi) - math.pi)*alpha
+    local eye = camera.pos
+    -- Smooth the desired position independently of the wall correction. Feeding
+    -- the clipped position back into the next ray makes corners oscillate.
+    local desired = s.desired or vector():set(0,0,0)
+    local x = (desired.x - center.x)*(1-alpha) - math.sin(s.angle)*radius*alpha
+    local y = (desired.y - center.y)*(1-alpha) + height*alpha
+    local z = (desired.z - center.z)*(1-alpha) - math.cos(s.angle)*radius*alpha
+    desired:set(center.x + x, center.y + y, center.z + z)
+    s.desired = desired
+    local scale = clearance(s, center, x, y, z)
+    local room = scale*math.sqrt(x*x + y*y + z*z)
+    if room < 1.1 then
+        -- Try both shoulders before settling for a tight shot in a corner.
+        for side = 1, -1, -2 do
+            local sx, sz = side*math.cos(s.angle)*2.4, -side*math.sin(s.angle)*2.4
+            local alt = clearance(s, center, sx, 1.8, sz)
+            if alt*3 > room then x, y, z, scale, room = sx, 1.8, sz, alt, alt*3 end
+            if room >= 2 then break end
+        end
+    end
+    eye:set(center.x + x*scale, center.y + y*scale, center.z + z*scale)
+    local aim = s.aim or vector():set(0,0,0)
+    aim:set(aim.x + (center.x + math.sin(axis)*lead*scale - aim.x)*alpha,
+            aim.y + (center.y - aim.y)*alpha,
+            aim.z + (center.z + math.cos(axis)*lead*scale - aim.z)*alpha)
+    s.aim = aim
+    local dx, dy, dz = aim.x - eye.x, aim.y - eye.y, aim.z - eye.z
+    camera.heading = math.atan2(-dx, dz)
+    camera.pitch = math.atan2(dy, math.sqrt(dx*dx + dz*dz))
+    level.set_cam_custom_position_direction(eye, vector():set(camera.heading, camera.pitch, 0))
+    return true
+end

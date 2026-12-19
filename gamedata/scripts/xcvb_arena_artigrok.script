@@ -246,7 +246,14 @@ local function issue(npc)
     if not npc or not npc:alive() or not IsStalker(npc) then return end
     local group = role(npc:id())
     if group ~= "allies" and group ~= "enemies" then return end
-    local weapon = npc:best_weapon()
+    local weapon
+    if group == "enemies" and xcvb_arena_fight.tournament_enemy_squad_id then
+        -- Wait for the assigned weapon to attach instead of inspecting a
+        -- transient inventory or supplying the NPC's original weapon.
+        weapon = xcvb_arena_utils.get_tournament_weapon(npc)
+    else
+        weapon = npc:best_weapon()
+    end
     if not weapon or not weapon.set_ammo_type then return end
     local id = weapon:id()
     local sec = weapon:section()
@@ -294,9 +301,10 @@ local function issue(npc)
     issued[id] = ammo
 end
 
-function npc_ammo(npc, weapon, baseline)
+function npc_ammo(npc, weapon, baseline, weapon_id)
     local group = npc and role(npc:id())
     if group == "allies" or group == "enemies" then
+        if weapon_id then return resolve(weapon, group, baseline, issued[weapon_id]) end
         local wpn = npc.best_weapon and npc:best_weapon()
         local previous = wpn and wpn:section() == weapon and issued[wpn:id()] or nil
         return resolve(weapon,group,baseline,previous)

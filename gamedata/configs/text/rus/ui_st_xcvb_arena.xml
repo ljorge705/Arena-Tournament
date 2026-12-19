@@ -95,34 +95,34 @@
 		<text>Легендарно (ЧЕМПИОН)</text>
 	</string>
 	<string id="st_arena_s_round_1_name">
-		<text>Раунд 1: Одинокий новичок</text>
+		<text>Раунд 1 - Первый поединок</text>
 	</string>
 	<string id="st_arena_s_round_1_enemies">
-		<text>1x Бандит-новичок с пистолетом</text>
+		<text>PM</text>
 	</string>
 	<string id="st_arena_s_round_1_desc">
-		<text>Бандит-новичок, пытающийся сделать себе имя на Арене. Его меткость и снаряжение посредственны. Отличный бой для разминки.</text>
+		<text>Новичок хочет прославиться на арене. Стреляет он пока плохо. Отличный бой для разминки.</text>
 	</string>
 	<string id="st_arena_s_round_1_reward">
 		<text>3,000 RU + Бинты и базовая аптечка</text>
 	</string>
 	<string id="st_arena_s_round_2_name">
-		<text>Раунд 2: Дуэт ренегатов</text>
+		<text>Раунд 2 - Перекрёстный огонь</text>
 	</string>
 	<string id="st_arena_s_round_2_enemies">
-		<text>2x Ренегата с обрезами</text>
+		<text>BM-16</text>
 	</string>
 	<string id="st_arena_s_round_2_desc">
-		<text>Два ренегата с болот, координирующие перекрестный огонь картечью на близкой дистанции.</text>
+		<text>Два стрелка хотят зажать вас в тиски. Держите дистанцию, чтобы не попасть под картечь.</text>
 	</string>
 	<string id="st_arena_s_round_2_reward">
 		<text>4,500 RU + Дробовые патроны</text>
 	</string>
 	<string id="st_arena_s_round_3_name">
-		<text>Раунд 3: Уличная тройка</text>
+		<text>Раунд 3 - Уличная тройка</text>
 	</string>
 	<string id="st_arena_s_round_3_enemies">
-		<text>3x Бандита с пистолетами и дробовиками</text>
+		<text>PM, BM-16</text>
 	</string>
 	<string id="st_arena_s_round_3_desc">
 		<text>Трое агрессивных новичков, пытающихся обойти ваши укрытия. Держите дистанцию и следите за спиной.</text>
@@ -131,76 +131,70 @@
 		<text>6,000 RU + Базовый набор для чистки оружия</text>
 	</string>
 	<string id="st_arena_s_round_4_name">
-		<text>Раунд 4: Засада на Свалке</text>
+		<text>Раунд 4 - Засада</text>
 	</string>
 	<string id="st_arena_s_round_4_enemies">
-		<text>3x Опытных бандита с пистолетами-пулеметами MP5</text>
+		<text>MP5</text>
 	</string>
 	<string id="st_arena_s_round_4_desc">
-		<text>Опытные бандиты с легким автоматическим оружием. Стреляют короткими очередями и грамотно используют укрытия.</text>
+		<text>Трое опытных бойцов стреляют короткими очередями из-за ящиков. При смене укрытия следите за флангами.</text>
 	</string>
 	<string id="st_arena_s_round_4_reward">
 		<text>8,500 RU + Патроны 9x19 + Стимулятор</text>
 	</string>
 	<string id="st_arena_s_round_5_name">
-		<text>Раунд 5: Охотничий патруль</text>
+		<text>Раунд 5 - Патруль</text>
 	</string>
 	<string id="st_arena_s_round_5_enemies">
-		<text>3x Ренегата с дробовиками и карабинами</text>
-	</string>
-	<string id="st_arena_s_round_5_enemies_bandit">
-		<text>3x Бандита с дробовиками и карабинами</text>
+		<text>Winchester 1300, SKS, SPAS-12</text>
 	</string>
 	<string id="st_arena_s_round_5_desc">
-		<text>Охотники ренегатов, вооруженные дробовиками 12 калибра и карабинами. Заклятые враги, не знающие пощады.</text>
-	</string>
-	<string id="st_arena_s_round_5_desc_bandit">
-		<text>Враждебная шайка бандитов с ружьями 12 калибра. Арена сводит вас лицом к лицу с заклятыми врагами.</text>
+		<text>У патруля дробовики и карабин. Не дайте стрелкам загнать вас в угол.</text>
 	</string>
 	<string id="st_arena_s_round_5_reward">
 		<text>11,000 RU + Армейская аптечка + Патроны</text>
 	</string>
 	<string id="st_arena_s_round_6_name">
-		<text>Раунд 6: Легкая разведка наемников</text>
+		<text>Раунд 6 - Разведка</text>
 	</string>
 	<string id="st_arena_s_round_6_enemies">
-		<text>3x Наемника с LR-300 и тактическими жилетами</text>
+		<text>LR-300</text>
 	</string>
 	<string id="st_arena_s_round_6_desc">
-		<text>Бойцы ЧВК с железной дисциплиной, ручными гранатами и винтовками НАТО.</text>
+		<text>Дисциплинированный патруль со штурмовыми винтовками. Перемещайтесь в перерывах между очередями.</text>
 	</string>
 	<string id="st_arena_s_round_6_reward">
 		<text>14,000 RU + Материалы для среднего ремонта</text>
 	</string>
 	<string id="st_arena_s_round_7_name">
-		<text>Раунд 7: Столкновение с «Долгом»</text>
+		<text>Раунд 7 - Штурм</text>
 	</string>
 	<string id="st_arena_s_round_7_enemies">
-		<text>3x Штурмовика «Долга» с АС «Вал» и «Грозой»</text>
+		<text>AS Val, Groza</text>
 	</string>
 	<string id="st_arena_s_round_7_desc">
-		<text>Бойцы «Долга», закаленные в зачистках мутантов. Носят броню ПСЗ-9д и используют бронебойные патроны 9x39.</text>
+		<text>Два бойца с автоматами «Вал» прикрывают третьего с «Грозой». Не подставляйтесь под огонь всей тройки.</text>
 	</string>
 	<string id="st_arena_s_round_7_reward">
 		<text>18,000 RU + Бронебойные патроны + Аптечки</text>
 	</string>
 	<string id="st_arena_s_round_8_name">
-		<text>Раунд 8: Стрелки «Свободы»</text>
+		<text>Раунд 8 - Меткие стрелки</text>
 	</string>
 	<string id="st_arena_s_round_8_enemies">
-		<text>3x Бойца «Свободы» с G36 и снайперскими винтовками</text>
+		<text>G36, SVD</text>
 	</string>
 	<string id="st_arena_s_round_8_desc">
-		<text>Элитные стрелки «Свободы» в комбинезонах «Страж». Бьют с хирургической точностью через всю арену.</text>
+		<text>Два автоматчика прикрывают снайпера. Перебегайте от укрытия к укрытию.</text>
 	</string>
 	<string id="st_arena_s_round_8_reward">
 		<text>23,000 RU + Набор ремонта брони + Матчевые патроны</text>
 	</string>
 	<string id="st_arena_s_round_9_name">
-		<text>Раунд 9: Элитный отряд наемников</text>
+		<text>Раунд 9 - Элитный отряд</text>
 	</string>
 	<string id="st_arena_s_round_9_enemies">
-		<text>4x Ветерана-наёмника в «СЕВЕ» со штурмовыми винтовками</text>
+		<text>SIG 550, L85, LR-300</text>
 	</string>
 	<string id="st_arena_s_round_9_desc">
 		<text>Слаженная ударная группа, активно применяющая гранаты и непрерывный подавляющий огонь бронебойными пулями.</text>
@@ -209,34 +203,34 @@
 		<text>28,000 RU + Продвинутый ремонтный набор</text>
 	</string>
 	<string id="st_arena_s_round_10_name">
-		<text>Раунд 10: Тяжелая пехота военных</text>
+		<text>Раунд 10 - Тяжёлая пехота</text>
 	</string>
 	<string id="st_arena_s_round_10_enemies">
-		<text>4x Спецназовца в броне «Берилл» с ПКМ и «Сайгой»</text>
+		<text>PKM, Saiga-12S</text>
 	</string>
 	<string id="st_arena_s_round_10_desc">
-		<text>Армейский спецназ. Колоссальная пулестойкость и сокрушительная огневая мощь пулеметов.</text>
+		<text>Два пулемёта простреливают проходы. За углом вас могут поджидать бойцы с дробовиками.</text>
 	</string>
 	<string id="st_arena_s_round_10_reward">
 		<text>36,000 RU + Коробки тяжелых патронов + Стимуляторы</text>
 	</string>
 	<string id="st_arena_s_round_11_name">
-		<text>Раунд 11: Ударная группа синдиката</text>
+		<text>Раунд 11 - Ударная группа</text>
 	</string>
 	<string id="st_arena_s_round_11_enemies">
-		<text>4x Наёмника в тяжёлой броне с ВСС «Винторез»</text>
+		<text>Vintorez, AS Val</text>
 	</string>
 	<string id="st_arena_s_round_11_desc">
-		<text>Элитные наемники синдиката, нанятые для жесткого штурма. Действуют расчетливо и хладнокровно.</text>
+		<text>Ударная группа вооружена бесшумным оружием. Следите за обоими флангами.</text>
 	</string>
 	<string id="st_arena_s_round_11_reward">
 		<text>45,000 RU + Снайперские патроны + Военные припасы</text>
 	</string>
 	<string id="st_arena_s_round_12_name">
-		<text>Раунд 12: Экзоскелетная стена</text>
+		<text>Раунд 12 - Стальная стена</text>
 	</string>
 	<string id="st_arena_s_round_12_enemies">
-		<text>4x Мастера в экзоскелетах с тяжелыми пулеметами</text>
+		<text>PKM</text>
 	</string>
 	<string id="st_arena_s_round_12_desc">
 		<text>Звено живых танков, закованных в титановые сервоприводы. Требует крупнокалиберных бронебойных боеприпасов.</text>
@@ -245,13 +239,13 @@
 		<text>55,000 RU + Экспертный набор инструментов</text>
 	</string>
 	<string id="st_arena_s_round_13_name">
-		<text>Раунд 13: Авангард синдиката</text>
+		<text>Раунд 13 - Авангард</text>
 	</string>
 	<string id="st_arena_s_round_13_enemies">
-		<text>4x Мастера-наемника с тяжелым штурмовым оружием</text>
+		<text>FN F2000, SCAR, AS Val</text>
 	</string>
 	<string id="st_arena_s_round_13_desc">
-		<text>Самые опытные наемные стволы Зоны. Непрекращающийся шквал огня и идеальная тактическая слаженность.</text>
+		<text>Четверо ветеранов ведут согласованный огонь. Меняйте позицию, пока они перезаряжаются.</text>
 	</string>
 	<string id="st_arena_s_round_13_reward">
 		<text>70,000 RU + Элитные военные медикаменты</text>
@@ -260,19 +254,19 @@
 		<text>Раунд 14: Гвардия Гаусса</text>
 	</string>
 	<string id="st_arena_s_round_14_enemies">
-		<text>4x Наемника в экзоскелетах с винтовками Гаусса и пулеметами</text>
+		<text>Gauss, PKM</text>
 	</string>
 	<string id="st_arena_s_round_14_desc">
-		<text>Высший эшелон наемников. Электромагнитные импульсы винтовок Гаусса прошивают любые укрытия насквозь.</text>
+		<text>Три пулемётчика прикрывают стрелка с винтовкой Гаусса. Уйдите с линии огня.</text>
 	</string>
 	<string id="st_arena_s_round_14_reward">
 		<text>90,000 RU + Батареи Гаусса + Редкий артефакт</text>
 	</string>
 	<string id="st_arena_s_round_15_name">
-		<text>Раунд 15: Великий Чемпион: Палач</text>
+		<text>Раунд 15 - Палач</text>
 	</string>
 	<string id="st_arena_s_round_15_enemies">
-		<text>«Палач» в «Носороге» + 2 элитных телохранителя в экзоскелетах</text>
+		<text>PKM, FN F2000</text>
 	</string>
 	<string id="st_arena_s_round_15_desc">
 		<text>Финальная гладиаторская битва. Палач удерживает непобедимый трон Арены в усиленной броне «Носорог» с пулеметом.</text>
@@ -502,8 +496,56 @@
 	<string id="st_arena_bet">
 		<text>Ставка</text>
 	</string>
+	<string id="st_arena_team3">
+		<text>Команда 3</text>
+	</string>
+	<string id="st_arena_team4">
+		<text>Команда 4</text>
+	</string>
+	<string id="st_arena_focus_number">
+		<text>К%d №%02d</text>
+	</string>
+	<string id="st_arena_camera_free">
+		<text>Свободная камера</text>
+	</string>
+	<string id="st_arena_camera_follow">
+		<text>Камера слежения</text>
+	</string>
+	<string id="st_arena_camera_pov">
+		<text>От первого лица (POV)</text>
+	</string>
+	<string id="st_arena_camera_auto">
+		<text>Кинематографическая камера</text>
+	</string>
+	<string id="st_arena_slowmo_on">
+		<text>Замедление в финале [Вкл.]</text>
+	</string>
+	<string id="st_arena_slowmo_off">
+		<text>Замедление в финале [Выкл.]</text>
+	</string>
+	<string id="st_arena_camera_hint">
+		<text>[%s] Сменить камеру. Колесо мыши или стрелки влево/вправо для выбора бойца.</text>
+	</string>
+	<string id="st_arena_stats_on">
+		<text>Весь интерфейс</text>
+	</string>
+	<string id="st_arena_stats_focus">
+		<text>Только боец</text>
+	</string>
+	<string id="st_arena_stats_off">
+		<text>Интерфейс скрыт</text>
+	</string>
+	<string id="st_arena_stats_hint">
+		<text>[%s] Весь интерфейс, только боец или скрыть.</text>
+	</string>
+	<string id="st_arena_bc_unavailable">
+		<text>Нет совместимых команд.</text>
+	</string>
+	<string id="st_arena_bet_alive">
+		<text>В живых %d/%d</text>
+	</string>
 	<string id="st_arena_gain">
-		<text>Выигрыш</text>
+		<text>Выплата</text>
 	</string>
 	<string id="st_arena_start">
 		<text>Начать</text>
@@ -655,8 +697,11 @@
 	<string id="st_arena_btn_spectate">
 		<text>Начать</text>
 	</string>
+	<string id="st_arena_spectator_exit">
+		<text>[%s] Вернуться в Бар.</text>
+	</string>
 	<string id="st_arena_free_spectator_controls">
-		<text>Свободная камера: мышь, WASD, пробел/Ctrl для высоты и Shift для ускорения. Нажмите [%s], чтобы вернуться в Бар.</text>
+		<text>В свободном режиме используйте мышь и WASD, пробел/Ctrl для высоты и Shift для ускорения.</text>
 	</string>
 	<string id="st_arena_betting_start_failed">
 		<text>Не удалось начать бой. Ставка не списана.</text>
@@ -785,7 +830,7 @@
 		<text>Команда 4 (Юго-Восток)</text>
 	</string>
 	<string id="st_arena_bc_members_label">
-		<text>Множитель:</text>
+		<text>Бойцы %d</text>
 	</string>
 	<string id="st_arena_bc_bet_btn">
 		<text>Ставка</text>
@@ -797,7 +842,7 @@
 		<text>Выберите команду для ставки перед началом</text>
 	</string>
 	<string id="st_arena_bc_reward_gain">
-		<text>Выигрыш: %s RU</text>
+		<text>Выплата %s RU</text>
 	</string>
 	<string id="st_arena_bc_start_btn">
 		<text>Начать Битву</text>
@@ -861,6 +906,15 @@
 	</string>
 	<string id="st_arena_bc_fac_zombied">
 		<text>Зомбированные</text>
+	</string>
+	<string id="st_arena_bc_fac_monolith">
+		<text>Монолит</text>
+	</string>
+	<string id="st_arena_bc_fac_greh">
+		<text>Грех</text>
+	</string>
+	<string id="st_arena_bc_fac_isg">
+		<text>ИИГ</text>
 	</string>
 	<string id="st_arena_bc_fac_mutant">
 		<text>Мутанты</text>

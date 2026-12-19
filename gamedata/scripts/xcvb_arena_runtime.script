@@ -72,6 +72,8 @@ local function hook_targets()
         {owner = _G, keys = {"inside_disguise_zone", "try_to_disguise", "set_msg"}},
         {owner = xr_effects, keys = {"open_arena_gui", "open_arena_shop", "open_companion_ui"}},
         {owner = sr_light, keys = {"check_light"}},
+        {owner = rawget(_G, "z_neutral_zone"), keys = {"are_npc_within_neutral_zone"}},
+        {owner = axr_trade_manager, keys = {"check_trade_item", "check_tech_item"}},
         {owner = item_parts, keys = {"get_parts_con", "__arena_safeguard_installed"}},
         {owner = gameplay_disguise, keys = {"inside_disguise_zone", "try_to_disguise", "set_comm", "set_msg"}},
         {owner = actor_menu, keys = {"set_msg"}},
@@ -80,6 +82,21 @@ local function hook_targets()
         {owner = m1a1_autoinject, keys = {"m1a1_trade_spawn", "__arena_safeguard_installed"}},
         {owner = sim_squad_scripted and sim_squad_scripted.sim_squad_scripted, keys = {"get_script_target"}},
     }
+end
+
+-- Both Anomaly trade checks call best_weapon from npc_on_item_take. Temporary
+-- combatants have no trading jobs. Leave all other item callbacks untouched.
+local function guard_trade_check(original)
+    return function(npc, ...)
+        if npc and allowed() then
+            local squad = get_object_squad(npc)
+            local section = squad and squad:section_name()
+            if section and (section == "arena_tournament_enemy_squad" or section:match("^arena_stalker_team_[1-4]$")) then
+                return
+            end
+        end
+        return original(npc, ...)
+    end
 end
 
 local function install_hooks()
@@ -98,6 +115,29 @@ local function install_hooks()
                     snapshots[#snapshots + 1] = {owner = target.owner, key = key, original = original}
                 end
             end
+        end
+    end
+    -- Neutral Zone exempts only vanilla arena_enemy. Our temporary opponents
+    -- keep their real factions, so exclude them from both the crime timer and
+    -- the ceasefire without touching the stored penalty for a real Bar attack.
+    local neutral = rawget(_G, "z_neutral_zone")
+    local within = neutral and neutral.are_npc_within_neutral_zone
+    if type(within) == "function" then
+        neutral.are_npc_within_neutral_zone = function(first, second, zone, ...)
+            if zone and zone.smart_name == "bar_dolg_bunker" and allowed() then
+                local ids = xcvb_arena_utils.arena_spawned_combatant_ids
+                if ((first and ids[first:id()]) or (second and ids[second:id()]))
+                    and xcvb_arena_fight.is_fight_in_progress() then
+                    return false
+                end
+            end
+            return within(first, second, zone, ...)
+        end
+    end
+    if axr_trade_manager then
+        for _, key in ipairs({"check_trade_item", "check_tech_item"}) do
+            local original = axr_trade_manager[key]
+            if type(original) == "function" then axr_trade_manager[key] = guard_trade_check(original) end
         end
     end
     local u = xcvb_arena_utils

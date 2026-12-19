@@ -109,6 +109,10 @@ arena_main_t = {}
 current_spec_filter = "all"
 selected_spec_bout = 1
 team_bet = 0
+betting_stats = nil -- Follow the combat HUD setting until explicitly changed.
+betting_focus_only = false
+betting_camera_mode = "free"
+betting_slowmo = true
 bet_amount = 1000
 cur_reward = 0
 current_period = 0
@@ -956,6 +960,11 @@ function save_state(m_data)
 	m_data.xcvb_arena_spec_filter = current_spec_filter
 	m_data.xcvb_arena_selected_bout = selected_spec_bout
 	m_data.xcvb_arena_team_bet = team_bet
+	m_data.xcvb_arena_betting_stats = betting_stats
+	m_data.xcvb_arena_betting_focus_only = betting_focus_only
+	m_data.xcvb_arena_betting_camera_mode = betting_camera_mode
+	m_data.xcvb_arena_betting_camera_default = "free"
+	m_data.xcvb_arena_betting_slowmo = betting_slowmo
 	m_data.xcvb_arena_bet_amount = bet_amount
 	m_data.xcvb_arena_cur_reward = cur_reward
 	m_data.xcvb_arena_mod_t1 = selected_modifier_team1
@@ -1046,6 +1055,14 @@ function load_state(m_data)
 	current_spec_filter = m_data.xcvb_arena_spec_filter or "all"
 	selected_spec_bout = m_data.xcvb_arena_selected_bout or 1
 	team_bet = m_data.xcvb_arena_team_bet or 0
+	betting_stats = m_data.xcvb_arena_betting_stats
+	betting_focus_only = m_data.xcvb_arena_betting_focus_only == true
+	betting_camera_mode = m_data.xcvb_arena_betting_camera_mode or "free"
+	-- Older saves wrote "auto" even when the player never opened the selector.
+	if not m_data.xcvb_arena_betting_camera_default and betting_camera_mode == "auto" then
+		betting_camera_mode = "free"
+	end
+	betting_slowmo = m_data.xcvb_arena_betting_slowmo ~= false
 	bet_amount = m_data.xcvb_arena_bet_amount or 1000
 	cur_reward = m_data.xcvb_arena_cur_reward or 0
 
@@ -1156,15 +1173,17 @@ function generate_spectator_fights(filter_type)
 				p2 = single_pwr
 				
 				amt1 = math.random(4, 5)
-				t1 = {}
-				p1 = 0
-				local facs = {"stalker", "bandit", "killer", "duty", "freedom", "army"}
-				local s_fac = facs[math.random(#facs)]
-				for _ = 1, amt1 do
-					local fac_sec = s_fac
-					if fac_sec == "army" then fac_sec = "military" elseif fac_sec == "dolg" then fac_sec = "duty" end
-					t1[#t1 + 1] = "sim_default_" .. fac_sec .. "_4"
-					p1 = p1 + 10
+				local veterans = {}
+				for _, faction in ipairs({"stalker", "bandit", "killer", "duty", "freedom", "military"}) do
+					local section = "sim_default_" .. faction .. "_4"
+					if ini_sys:section_exist(section) then veterans[#veterans + 1] = section end
+				end
+				if #veterans > 0 then
+					local section = veterans[math.random(#veterans)]
+					t1, p1 = {}, amt1 * 10
+					for i = 1, amt1 do t1[i] = section end
+				else
+					t1, p1 = xcvb_arena_utils.get_stalker_team(amt1)
 				end
 			else
 				t1, p1 = xcvb_arena_utils.get_stalker_team(amt1)
@@ -1195,21 +1214,10 @@ end
 local function has_invalid_matchups()
 	if not arena_main_t or #arena_main_t < 6 then return true end
 
-	local function has_invalid_sections(team)
-		for _, section in ipairs(team) do
-			if not section or not ini_sys:section_exist(section) then
-				return true
-			end
-		end
-		return false
-	end
-
 	for i = 1, 6 do
 		local bout = arena_main_t[i]
-		if not (bout and bout.team1 and bout.team2 and #bout.team1 > 0 and #bout.team2 > 0) then
-			return true
-		end
-		if has_invalid_sections(bout.team1) or has_invalid_sections(bout.team2) then
+		if not bout or not xcvb_arena_utils.is_betting_team_ready(bout.team1)
+			or not xcvb_arena_utils.is_betting_team_ready(bout.team2) then
 			return true
 		end
 		if bout.match_type == "svss" then
@@ -1225,6 +1233,7 @@ end
 
 local function init_arena_main_t()
 	if has_invalid_matchups() then
+		team_bet, cur_reward = 0, 0
 		generate_spectator_fights("all")
 	end
 end

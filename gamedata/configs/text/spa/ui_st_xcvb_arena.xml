@@ -95,34 +95,34 @@
 		<text>Legendaria (CAMPE&#211;N)</text>
 	</string>
 	<string id="st_arena_s_round_1_name">
-		<text>Ronda 1: Novato Solitario</text>
+		<text>Ronda 1 - Primer duelo</text>
 	</string>
 	<string id="st_arena_s_round_1_enemies">
-		<text>1x Bandido novato con pistola</text>
+		<text>PM</text>
 	</string>
 	<string id="st_arena_s_round_1_desc">
-		<text>Un bandido novato buscando ganarse una reputaci&#243;n en la arena. Su punter&#237;a y reflejos son pobres. Ideal para calentar.</text>
+		<text>Un novato quiere hacerse un nombre en la arena. Aprovecha su mala punter&#237;a para entrar en calor.</text>
 	</string>
 	<string id="st_arena_s_round_1_reward">
 		<text>3,000 RU + Vendas y Botiqu&#237;n b&#225;sico</text>
 	</string>
 	<string id="st_arena_s_round_2_name">
-		<text>Ronda 2: D&#250;o de Renegados</text>
+		<text>Ronda 2 - Fuego cruzado</text>
 	</string>
 	<string id="st_arena_s_round_2_enemies">
-		<text>2x Renegados con escopetas recortadas</text>
+		<text>BM-16</text>
 	</string>
 	<string id="st_arena_s_round_2_desc">
-		<text>Dos renegados de las ci&#233;nagas coordinados para emboscarte a corta distancia con fuego de perdig&#243;n.</text>
+		<text>Dos tiradores buscan atraparte entre dos fuegos. Mant&#233;n la distancia para evitar la perdigonada.</text>
 	</string>
 	<string id="st_arena_s_round_2_reward">
 		<text>4,500 RU + Cartuchos de perdig&#243;n</text>
 	</string>
 	<string id="st_arena_s_round_3_name">
-		<text>Ronda 3: Tr&#237;o Callejero</text>
+		<text>Ronda 3 - Tr&#237;o callejero</text>
 	</string>
 	<string id="st_arena_s_round_3_enemies">
-		<text>3x Bandidos con pistolas y recortadas</text>
+		<text>PM, BM-16</text>
 	</string>
 	<string id="st_arena_s_round_3_desc">
 		<text>Tres novatos agresivos que intentar&#225;n rodear tus coberturas. Mant&#233;n la distancia y cubre tus espaldas.</text>
@@ -131,112 +131,106 @@
 		<text>6,000 RU + Kit b&#225;sico de limpieza de armas</text>
 	</string>
 	<string id="st_arena_s_round_4_name">
-		<text>Ronda 4: Emboscada en el Vertedero</text>
+		<text>Ronda 4 - Emboscada</text>
 	</string>
 	<string id="st_arena_s_round_4_enemies">
-		<text>3x Bandidos experimentados con subfusiles MP5</text>
+		<text>MP5</text>
 	</string>
 	<string id="st_arena_s_round_4_desc">
-		<text>Bandidos curtidos armados con armas autom&#225;ticas ligeras. Utilizan r&#225;fagas cortas y se cubren tras las cajas.</text>
+		<text>Tres veteranos disparan r&#225;fagas cortas desde las cajas. Vigila los flancos cuando cambies de cobertura.</text>
 	</string>
 	<string id="st_arena_s_round_4_reward">
 		<text>8,500 RU + Munici&#243;n 9x19 + Estimulante</text>
 	</string>
 	<string id="st_arena_s_round_5_name">
-		<text>Ronda 5: Patrulla de Caza</text>
+		<text>Ronda 5 - Patrulla de caza</text>
 	</string>
 	<string id="st_arena_s_round_5_enemies">
-		<text>3x Renegados con escopetas de bombeo y carabinas</text>
-	</string>
-	<string id="st_arena_s_round_5_enemies_bandit">
-		<text>3x Bandidos con escopetas y carabinas</text>
+		<text>Winchester 1300, SKS, SPAS-12</text>
 	</string>
 	<string id="st_arena_s_round_5_desc">
-		<text>Cazadores renegados armados con escopetas de calibre 12 y carabinas. Enemigos jurados y sin tregua en la Zona.</text>
-	</string>
-	<string id="st_arena_s_round_5_desc_bandit">
-		<text>Una cuadrilla de bandidos armada con escopetas de calibre 12. La Arena los enfrenta a ti como tus enemigos jurados.</text>
+		<text>La patrulla combina escopetas y una carabina. Procura que los tiradores no te acorralen.</text>
 	</string>
 	<string id="st_arena_s_round_5_reward">
 		<text>11,000 RU + Botiqu&#237;n militar + Munici&#243;n</text>
 	</string>
 	<string id="st_arena_s_round_6_name">
-		<text>Ronda 6: Escuadr&#243;n Mercenario Ligero</text>
+		<text>Ronda 6 - Reconocimiento</text>
 	</string>
 	<string id="st_arena_s_round_6_enemies">
-		<text>3x Mercenarios con LR-300 y chalecos t&#225;cticos</text>
+		<text>LR-300</text>
 	</string>
 	<string id="st_arena_s_round_6_desc">
-		<text>Contratistas militares privados con disciplina de combate, granadas de mano y fusiles de asalto OTAN.</text>
+		<text>Una patrulla disciplinada con fusiles de asalto. Aprovecha las pausas entre sus r&#225;fagas.</text>
 	</string>
 	<string id="st_arena_s_round_6_reward">
 		<text>14,000 RU + Materiales de reparaci&#243;n intermedios</text>
 	</string>
 	<string id="st_arena_s_round_7_name">
-		<text>Ronda 7: Choque con Deber</text>
+		<text>Ronda 7 - Asalto</text>
 	</string>
 	<string id="st_arena_s_round_7_enemies">
-		<text>3x Soldados de asalto de Deber con AS Val y Groza</text>
+		<text>AS Val, Groza</text>
 	</string>
 	<string id="st_arena_s_round_7_desc">
-		<text>Soldados de Deber endurecidos en combates contra mutantes. Pertrechados con armadura PSZ-9d y munici&#243;n perforante 9x39.</text>
+		<text>Dos tiradores con AS Val cubren a un tercero con Groza. Evita exponerte a los tres a la vez.</text>
 	</string>
 	<string id="st_arena_s_round_7_reward">
 		<text>18,000 RU + Munici&#243;n perforante + Botiquines</text>
 	</string>
 	<string id="st_arena_s_round_8_name">
-		<text>Ronda 8: Tiradores de Libertad</text>
+		<text>Ronda 8 - Tiradores</text>
 	</string>
 	<string id="st_arena_s_round_8_enemies">
-		<text>3x Combatientes de Libertad con G36 y francotiradores</text>
+		<text>G36, SVD</text>
 	</string>
 	<string id="st_arena_s_round_8_desc">
-		<text>Tiradores de &#233;lite de Libertad con trajes Guardia y rifles de alta precisi&#243;n. Disparan certero desde el fondo de la fosa.</text>
+		<text>Dos fusileros cubren a un francotirador. Cruza la fosa de cobertura en cobertura.</text>
 	</string>
 	<string id="st_arena_s_round_8_reward">
 		<text>23,000 RU + Kit de reparaci&#243;n de trajes + Munici&#243;n</text>
 	</string>
 	<string id="st_arena_s_round_9_name">
-		<text>Ronda 9: Comando Mercenario de &#201;lite</text>
+		<text>Ronda 9 - Comando de &#233;lite</text>
 	</string>
 	<string id="st_arena_s_round_9_enemies">
-		<text>4x Mercenarios veteranos con trajes SEVA y rifles t&#225;cticos</text>
+		<text>SIG 550, L85, LR-300</text>
 	</string>
 	<string id="st_arena_s_round_9_desc">
-		<text>Fuerza mercenaria de choque coordinada. Utilizan granadas y fuego cruzado continuo con munici&#243;n perforante.</text>
+		<text>El comando combina granadas y fuego cruzado. Busca otra salida antes de parapetarte.</text>
 	</string>
 	<string id="st_arena_s_round_9_reward">
 		<text>28,000 RU + Kit de mantenimiento avanzado</text>
 	</string>
 	<string id="st_arena_s_round_10_name">
-		<text>Ronda 10: Infanter&#237;a Pesada Militar</text>
+		<text>Ronda 10 - Infanter&#237;a pesada</text>
 	</string>
 	<string id="st_arena_s_round_10_enemies">
-		<text>4x Soldados Spetsnaz en blindaje Berill con PKM y Saiga</text>
+		<text>PKM, Saiga-12S</text>
 	</string>
 	<string id="st_arena_s_round_10_desc">
-		<text>Comandos de operaciones especiales del ej&#233;rcito. Enorme resistencia a balas y fuego de supresi&#243;n demoledor.</text>
+		<text>Dos ametralladoras dominan los pasillos. Cuidado con las escopetas al doblar las esquinas.</text>
 	</string>
 	<string id="st_arena_s_round_10_reward">
 		<text>36,000 RU + Cajas de munici&#243;n pesada + Estimulantes</text>
 	</string>
 	<string id="st_arena_s_round_11_name">
-		<text>Ronda 11: Escuadr&#243;n de Choque Mercenario</text>
+		<text>Ronda 11 - Grupo de choque</text>
 	</string>
 	<string id="st_arena_s_round_11_enemies">
-		<text>4x Mercenarios veteranos con blindaje pesado y Vintorez</text>
+		<text>Vintorez, AS Val</text>
 	</string>
 	<string id="st_arena_s_round_11_desc">
-		<text>Mercenarios de &#233;lite contratados para un asalto pesado. Combaten con calculada precisi&#243;n.</text>
+		<text>El grupo de choque lleva armas con silenciador. Vigila los flancos y busca los destellos.</text>
 	</string>
 	<string id="st_arena_s_round_11_reward">
 		<text>45,000 RU + Munici&#243;n de francotirador + Suministros</text>
 	</string>
 	<string id="st_arena_s_round_12_name">
-		<text>Ronda 12: La Muralla de Exoesqueleto</text>
+		<text>Ronda 12 - Muralla de acero</text>
 	</string>
 	<string id="st_arena_s_round_12_enemies">
-		<text>4x Maestros en Exoesqueleto con ametralladoras pesadas</text>
+		<text>PKM</text>
 	</string>
 	<string id="st_arena_s_round_12_desc">
 		<text>Una escuadra de tanques humanos protegidos por servomotores de titanio. Requiere balas perforantes de alto calibre.</text>
@@ -245,34 +239,34 @@
 		<text>55,000 RU + Set de herramientas expertas</text>
 	</string>
 	<string id="st_arena_s_round_13_name">
-		<text>Ronda 13: Vanguardia Mercenaria de &#201;lite</text>
+		<text>Ronda 13 - Vanguardia de &#233;lite</text>
 	</string>
 	<string id="st_arena_s_round_13_enemies">
-		<text>4x Maestros Mercenarios con armas de asalto pesadas</text>
+		<text>FN F2000, SCAR, AS Val</text>
 	</string>
 	<string id="st_arena_s_round_13_desc">
-		<text>Los mercenarios m&#225;s experimentados de la Zona. Disparan sin descanso y con gran coordinaci&#243;n t&#225;ctica.</text>
+		<text>Cuatro veteranos coordinan sus r&#225;fagas. Espera a que recarguen para cambiar de posici&#243;n.</text>
 	</string>
 	<string id="st_arena_s_round_13_reward">
 		<text>70,000 RU + Suministros militares de &#233;lite</text>
 	</string>
 	<string id="st_arena_s_round_14_name">
-		<text>Ronda 14: Guardia Mercenaria con Gauss</text>
+		<text>Ronda 14 - Guardia del Gauss</text>
 	</string>
 	<string id="st_arena_s_round_14_enemies">
-		<text>4x Mercenarios en Exoesqueleto con rifles Gauss y ametralladoras</text>
+		<text>Gauss, PKM</text>
 	</string>
 	<string id="st_arena_s_round_14_desc">
-		<text>Mercenarios de primer nivel manteniendo la l&#237;nea. Un solo disparo electromagn&#233;tico de Gauss atravesar&#225; cualquier cobertura.</text>
+		<text>Tres ametralladores protegen al tirador del Gauss. Sal de su l&#237;nea de tiro antes de responder.</text>
 	</string>
 	<string id="st_arena_s_round_14_reward">
 		<text>90,000 RU + Bater&#237;as Gauss + Artefacto de alta categor&#237;a</text>
 	</string>
 	<string id="st_arena_s_round_15_name">
-		<text>Ronda 15: El Gran Campe&#243;n: El Verdugo</text>
+		<text>Ronda 15 - El Verdugo</text>
 	</string>
 	<string id="st_arena_s_round_15_enemies">
-		<text>'El Verdugo' en Nosorog + 2 Escoltas de &#201;lite en Exoesqueleto</text>
+		<text>PKM, FN F2000</text>
 	</string>
 	<string id="st_arena_s_round_15_desc">
 		<text>El combate definitivo de gladiadores. El Verdugo ostenta el trono invicto con su servoarmadura blindada Nosorog y su ametralladora pesada.</text>
@@ -502,8 +496,56 @@
 	<string id="st_arena_bet">
 		<text>Apuesta</text>
 	</string>
+	<string id="st_arena_team3">
+		<text>Equipo 3</text>
+	</string>
+	<string id="st_arena_team4">
+		<text>Equipo 4</text>
+	</string>
+	<string id="st_arena_focus_number">
+		<text>E%d #%02d</text>
+	</string>
+	<string id="st_arena_camera_free">
+		<text>C&#225;mara libre</text>
+	</string>
+	<string id="st_arena_camera_follow">
+		<text>C&#225;mara de seguimiento</text>
+	</string>
+	<string id="st_arena_camera_pov">
+		<text>Primera persona (POV)</text>
+	</string>
+	<string id="st_arena_camera_auto">
+		<text>C&#225;mara cinematogr&#225;fica autom&#225;tica</text>
+	</string>
+	<string id="st_arena_slowmo_on">
+		<text>C&#225;mara lenta final [S&#237;]</text>
+	</string>
+	<string id="st_arena_slowmo_off">
+		<text>C&#225;mara lenta final [No]</text>
+	</string>
+	<string id="st_arena_camera_hint">
+		<text>[%s] Cambiar c&#225;mara. Rueda o flechas izquierda/derecha para seguir a otro combatiente.</text>
+	</string>
+	<string id="st_arena_stats_on">
+		<text>HUD completo</text>
+	</string>
+	<string id="st_arena_stats_focus">
+		<text>Solo indicador</text>
+	</string>
+	<string id="st_arena_stats_off">
+		<text>HUD oculto</text>
+	</string>
+	<string id="st_arena_stats_hint">
+		<text>[%s] HUD completo, solo indicador u oculto.</text>
+	</string>
+	<string id="st_arena_bc_unavailable">
+		<text>No hay equipos compatibles disponibles.</text>
+	</string>
+	<string id="st_arena_bet_alive">
+		<text>Vivos %d/%d</text>
+	</string>
 	<string id="st_arena_gain">
-		<text>Ganancia</text>
+		<text>Pago total</text>
 	</string>
 	<string id="st_arena_start">
 		<text>Comenzar</text>
@@ -655,8 +697,11 @@
 	<string id="st_arena_btn_spectate">
 		<text>Comenzar</text>
 	</string>
+	<string id="st_arena_spectator_exit">
+		<text>[%s] Volver al Bar.</text>
+	</string>
 	<string id="st_arena_free_spectator_controls">
-		<text>Cámara libre: ratón, WASD, Espacio/Ctrl para subir y bajar y Shift para acelerar. Pulsa [%s] para volver al Bar.</text>
+		<text>En vista libre usa el rat&#243;n y WASD, Espacio/Ctrl para la altura y Shift para acelerar.</text>
 	</string>
 	<string id="st_arena_betting_start_failed">
 		<text>No se pudo iniciar la pelea. No se cobró la apuesta.</text>
@@ -785,7 +830,7 @@
 		<text>Equipo 4 (Sureste)</text>
 	</string>
 	<string id="st_arena_bc_members_label">
-		<text>Multiplicador:</text>
+		<text>Miembros %d</text>
 	</string>
 	<string id="st_arena_bc_bet_btn">
 		<text>Apostar</text>
@@ -797,7 +842,7 @@
 		<text>Debes seleccionar un equipo para apostar</text>
 	</string>
 	<string id="st_arena_bc_reward_gain">
-		<text>Premio: %s RU</text>
+		<text>Pago total %s RU</text>
 	</string>
 	<string id="st_arena_bc_start_btn">
 		<text>Comenzar Batalla Campal</text>
@@ -861,6 +906,15 @@
 	</string>
 	<string id="st_arena_bc_fac_zombied">
 		<text>Zombificados</text>
+	</string>
+	<string id="st_arena_bc_fac_monolith">
+		<text>Monolito</text>
+	</string>
+	<string id="st_arena_bc_fac_greh">
+		<text>Pecado</text>
+	</string>
+	<string id="st_arena_bc_fac_isg">
+		<text>UNISG</text>
 	</string>
 	<string id="st_arena_bc_fac_mutant">
 		<text>Mutantes</text>

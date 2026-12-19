@@ -1,0 +1,145 @@
+-- Arena Reforged 1.5.0. Shared spectator labels, prices and exhibition rosters.
+local gt = game.translate_string
+local labels = {
+    arnie={"Arnie's bets","Apuestas de Arnie","\209\242\224\226\234\232 \192\240\237\232"},
+    show={"Exhibition","Exhibicion","\207\238\234\224\231\224\242\229\235\252\237\251\233 \225\238\233"},
+    watch={"Just watch","Solo mirar","\209\236\238\242\240\229\242\252"},
+    mirror={"Swap sides","Revancha","\208\229\226\224\237\248"},
+    new={"New card","Nueva cartelera","\205\238\226\251\229 \225\238\232"},
+    start={"Place bet","Apostar","\209\228\229\235\224\242\252 \241\242\224\226\234\243"},
+    pick={"Pick","Elegir","\194\251\225\238\240"},
+    stake={"Stake","Apuesta","\209\242\224\226\234\224"},
+    odds={"Odds","Cuota","\202\238\253\244."},
+    gross={"Return","Cobro","\194\251\239\235\224\242\224"},
+    net={"Net","Neto","\200\242\238\227"},
+    count={"Fighters","Cantidad","\193\238\233\246\251"},
+    edit={"Use +/- for size, T for rank","Usa +/- para cantidad y T para nivel","\215\232\241\235\238 \225\238\233\246\238\226 +/-   \211\240\238\226\229\237\252 T"},
+    mix={"T- keeps the original mix","T- conserva los niveles originales","T- \232\241\245\238\228\237\251\233 \241\238\241\242\224\226"},
+    ready={"Choose a side with +. Exhibition lets you edit teams for free.",
+           "Elige un bando con +. En Exhibicion puedes editar equipos sin apostar.",
+           "\194\251\225\229\240\232\242\229 \241\242\238\240\238\237\243 \234\237\238\239\234\238\233 +. \204\229\237\255\233\242\229 \234\238\236\224\237\228\251 \225\229\241\239\235\224\242\237\238 \226 \239\238\234\224\231\224\242\229\235\252\237\238\236 \225\238\254."},
+    sides={"Wins by starting side","Victorias por lado inicial","\207\238\225\229\228\251 \239\238 \241\242\238\240\238\237\224\236"},
+    winner={"Winner","Ganador","\207\238\225\229\228\232\242\229\235\252"},
+    alive={"alive","en pie","\226 \230\232\226\251\245"},
+    free={"Free","Libre","\209\226\238\225\238\228\237\224\255"},
+    follow={"Follow","Seguimiento","\209\235\229\230\229\237\232\229"},
+    auto={"Director","Director","\208\229\230\232\241\241\184\240"},
+    wide={"Overview","General","\206\225\231\238\240"},
+    help={"C camera   Q/E fighter   V overview   H score   F1 help",
+          "C camara   Q/E luchador   V general   H marcador   F1 ayuda",
+          "C \234\224\236\229\240\224   Q/E \225\238\229\246   V \238\225\231\238\240   H \241\247\184\242   F1 \239\238\236\238\249\252"},
+    keys={"Mouse wheel: distance / speed. WASD, Space/Ctrl, Shift. [%s] Exit",
+          "Rueda para distancia o velocidad. WASD, Espacio/Ctrl, Shift. [%s] Salir",
+          "\202\238\235\229\241\238 \228\235\255 \228\232\241\242\224\237\246\232\232 \232\235\232 \241\234\238\240\238\241\242\232. WASD, \207\240\238\225\229\235/Ctrl, Shift. [%s] \194\251\245\238\228"},
+    last={"Last duel","Ultimo duelo","\207\238\241\235\229\228\237\232\233 \225\238\233"},
+    none={"No compatible match. Try a new card.","Sin cruces compatibles. Prueba otra cartelera.","\205\229\242 \239\238\228\245\238\228\255\249\232\245 \225\238\184\226. \206\225\237\238\226\232\242\229 \241\239\232\241\238\234."},
+}
+local language
+function text(key)
+    if not language then
+        local title = gt("st_arena_spectator_title")
+        language = title == "APUESTAS" and 2 or title == "\209\210\192\194\202\200" and 3 or 1
+    end
+    return labels[key][language]
+end
+
+function name(team)
+    local u = xcvb_arena_utils
+    if team.mutant then return u.get_mutant_name(team.mutant) end
+    if team.faction then return u.get_faction_name(team.faction) end
+    local key = u.get_team_str(team.members)
+    if not key then return team.members[1] end
+    if team.members[1]:find("^sim_default_") then return u.get_faction_name(key) end
+    for kind in pairs(u.get_betting_catalog()) do
+        if team.members[1]:find("^" .. kind .. "_") then return u.get_mutant_name(kind) end
+    end
+    return gt(key)
+end
+
+-- Quote before rounding. Only round the final whole-rouble return.
+function odds(bout, side)
+    local a, b = bout.pwrs[1], bout.pwrs[2]
+    return 1 + 2 * (side == 1 and b or a) / (a + b)
+end
+
+function payout(bout, side, amount)
+    local a, b = bout.pwrs[1], bout.pwrs[2]
+    return amount + math.ceil(2 * amount * (side == 1 and b or a) / (a + b))
+end
+
+function receipt(amount, reward)
+    return string.format("%s %d RU    %s %+d RU", text("gross"), reward, text("net"), reward - amount)
+end
+
+function copy(value)
+    if type(value) ~= "table" then return value end
+    local result = {}
+    for k, field in pairs(value) do result[k] = copy(field) end
+    return result
+end
+
+-- Preserve the exact chosen sections and both equipment settings. Reversing
+-- a mixed duel also puts its human loadout on the opposite side.
+function rematch(last)
+    local ticket = copy(last)
+    local b = ticket.bout
+    b.team1, b.team2 = b.team2, b.team1
+    b.pwrs[1], b.pwrs[2] = b.pwrs[2], b.pwrs[1]
+    ticket.modifier1, ticket.modifier2 = ticket.modifier2, ticket.modifier1
+    ticket.tier1, ticket.tier2 = ticket.tier2, ticket.tier1
+    ticket.exhibition = true
+    ticket.bet_team, ticket.bet_amount, ticket.reward = 0, 0, 0
+    return ticket
+end
+
+-- Each exhibition side can cycle through the installed ranks/strengths
+-- of its own species. Keep one original mix as the default choice.
+local function variants(section)
+    local choices, used = {}, {}
+    local function add(sec, rank)
+        if not used[rank] and ini_sys:section_exist(sec) then
+            used[rank] = true
+            choices[#choices+1] = {section=sec, rank=rank}
+        end
+    end
+    local prefix = section:match("^(sim_default_.+_)%d+$")
+    if prefix then
+        for i=0,4 do add(prefix .. i, i+1) end
+    else
+        local species = xcvb_arena_betting_relations.species(section)
+        for kind, suffixes in pairs(xcvb_arena_utils.get_betting_catalog()) do
+            if section:find("^" .. kind .. "_") then
+                for _, suffix in ipairs(suffixes) do
+                    local sec = kind .. suffix
+                    if species and xcvb_arena_betting_relations.species(sec) == species then
+                        local rank = suffix:find("weak") and 1 or
+                            (suffix:find("strong") or suffix:find("hard")) and 3 or 2
+                        add(sec,rank)
+                    end
+                end
+            end
+        end
+    end
+    table.sort(choices, function(a,b) return a.rank < b.rank end)
+    return choices
+end
+
+function edit(bout, base, side, delta, capacity)
+    local key = "team" .. side
+    local original = base[key]
+    local count = math.min(capacity, math.max(1, #bout[key] + (delta or 0)))
+    if count < 1 then return end
+    local level_key = "variant" .. side
+    if not delta then
+        local options = variants(original[1])
+        local index = ((bout[level_key] and bout[level_key].index or 0) + 1)
+        bout[level_key] = options[index]
+        if options[index] then options[index].index = index end
+    end
+    local choice = bout[level_key]
+    local members = {}
+    for i=1,count do
+        members[i] = choice and choice.section or original[(i-1) % #original + 1]
+    end
+    bout[key] = members
+end

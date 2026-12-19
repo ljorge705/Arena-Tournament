@@ -35,6 +35,7 @@ end
 temporary_arena_item_ids = {}
 inventory_api_version = 3
 arena_spawned_combatant_ids = {}
+tournament_weapons = {}
 local spawn_facing_pending = {}
 local next_spawn_facing_update = 0
 local arena_wounded_since = {}
@@ -691,32 +692,31 @@ function are_battle_royale_factions_hostile(factions)
     return true
 end
 
+local faction_rosters = {}
+local function faction_roster(key)
+    if not stalkers_t[key] then return nil end
+    if faction_rosters[key] == nil then
+        local prefix = key == "army" and "military" or key == "dolg" and "duty" or key
+        local sections = {}
+        for _, rank in ipairs(stalkers_t[key]) do
+            local section = "sim_default_" .. prefix .. "_" .. rank
+            if ini_sys:section_exist(section) then sections[#sections + 1] = section end
+        end
+        faction_rosters[key] = #sections > 0 and sections or false
+    end
+    return faction_rosters[key]
+end
+
 function get_stalker_team(amount, opponent_faction)
-    local ret_ar = {}
-    local pwr = 0
-    local k
-    local opp = opponent_faction == "duty" and "dolg" or opponent_faction
-    
-    if opp and faction_enemies_t[opp] then
-        local enemies = faction_enemies_t[opp]
-        k = enemies[math.random(1, #enemies)]
-    else
-        k = random_key_table(stalkers_t)
+    local candidates = {}
+    for key in pairs(stalkers_t) do
+        if (not opponent_faction or (key ~= "duty" and is_enemy_faction(opponent_faction, key))) and faction_roster(key) then
+            candidates[key] = true
+        end
     end
-    
-    if not (k and stalkers_t[k]) then k = "stalker" end
-    local ranks = stalkers_t[k] or stalkers_t["stalker"]
-    
-    for i = 1, amount do
-        local rnd_idx = math.random(1, #ranks)
-        local rank_val = ranks[rnd_idx]
-        local new_k = k
-        if k == "army" then new_k = "military" elseif k == "dolg" then new_k = "duty" end
-        local sec = "sim_default_" .. new_k .. "_" .. rank_val
-        ret_ar[#ret_ar + 1] = sec
-        pwr = pwr + stalkers_power_t[rank_val]
-    end
-    return ret_ar, pwr, k
+    local key = random_key_table(candidates)
+    if not key then return {}, 0 end
+    return get_squad_for_faction(key, amount)
 end
 
 local mutants_t = {
@@ -750,36 +750,68 @@ local mutant_relations_t = {}
 
 local giant_types = { gigant = true }
 
-function get_mutant_team(amount, team1_mutant_type)
-    local ret_ar = {}
-    local pwr = 0
-    local k
-    
-    if is_empty(mutant_relations_t) then
-        fill_mutant_relations_table()
-    end
-    
-    if team1_mutant_type then
-        local team1_enemies_t = mutant_relations_t[team1_mutant_type]
-        local t_size = team1_enemies_t and size_table(team1_enemies_t) or 0
-        if t_size <= 0 then
-            return ret_ar, pwr, k
+-- Creature variants differ between Anomaly installations. Build the pool from
+-- the running game's system.ltx once, after all configuration patches load.
+local betting_mutants
+local function available_betting_mutants()
+    if betting_mutants then return betting_mutants end
+    local pool = {}
+    for species, suffixes in pairs(mutants_t) do
+        local variants = {}
+        for _, suffix in ipairs(suffixes) do
+            local section = species .. suffix
+            if ini_sys:section_exist(section) then
+                variants[#variants + 1] = section
+            end
         end
-        k = random_key_table(team1_enemies_t)
-    else
-        k = random_key_table(mutants_t)
+        if #variants == 0 and ini_sys:section_exist(species .. "_normal") then
+            variants[1] = species .. "_normal"
+        end
+        if #variants > 0 then pool[species] = variants end
     end
-    
-    -- Giants (gigant/chimera) are capped at 1 per team to avoid unfair domination
-    local effective_amount = (giant_types[k]) and 1 or amount
-    
-    for i = 1, effective_amount do
-        local rnd_idx = math.random(1, #mutants_t[k])
-        local sec = k .. mutants_t[k][rnd_idx]
-        ret_ar[#ret_ar + 1] = sec
-        pwr = pwr + mutants_power_t[k]
+    betting_mutants = pool
+    return pool
+end
+
+-- Repair old saved bouts without changing species, team size or betting odds.
+function is_betting_team_ready(team)
+    if not team or #team == 0 then return false end
+    for i, section in ipairs(team) do
+        if not ini_sys:section_exist(section) then
+            local replacement
+            for species, variants in pairs(available_betting_mutants()) do
+                if section:find("^" .. species .. "_") then
+                    replacement = variants[1]
+                    break
+                end
+            end
+            if not replacement then return false end
+            team[i] = replacement
+        end
     end
-    return ret_ar, pwr, k
+    return true
+end
+
+function get_mutant_team(amount, team1_mutant_type)
+    local pool = available_betting_mutants()
+    local candidates = pool
+    if team1_mutant_type then
+        if is_empty(mutant_relations_t) then fill_mutant_relations_table() end
+        candidates = {}
+        for species in pairs(mutant_relations_t[team1_mutant_type] or {}) do
+            candidates[species] = pool[species]
+        end
+    end
+    if not next(candidates) then return {}, 0 end
+
+    local k = random_key_table(candidates)
+    local variants = pool[k]
+    local count = giant_types[k] and 1 or amount
+    local team = {}
+    for i = 1, count do
+        team[i] = variants[math.random(1, #variants)]
+    end
+    return team, count * mutants_power_t[k], k
 end
 
 function fill_mutant_relations_table()
@@ -808,6 +840,12 @@ function fill_mutant_relations_table()
     mutant_relations_t["psy_dog"] = dup_table(mutant_relations_t["pseudodog"])
 end
 
+local mutant_portrait_keys = {dog = "blind_dog", psy_dog = "psydog", gigant = "pseudogiant"}
+
+function get_mutant_team_str(species)
+    return "encyclopedia_mutants_" .. (mutant_portrait_keys[species] or species)
+end
+
 function get_team_str(ar)
     for _, sec in ipairs(ar) do
         for k, __ in pairs(stalkers_t) do
@@ -819,10 +857,7 @@ function get_team_str(ar)
         end
         for k, __ in pairs(mutants_t) do
             if string.find(sec, "^" .. k) then
-                if k == "dog" then return "encyclopedia_mutants_blind_dog"
-                elseif k == "psy_dog" then return "encyclopedia_mutants_psydog"
-                end
-                return "encyclopedia_mutants_" .. k
+                return get_mutant_team_str(k)
             end
         end
     end
@@ -1115,17 +1150,25 @@ function get_safe_enemy_section(sec, actor_fac)
     return nil
 end
 
-function spawn_tournament_squad(round_data)
-    if not round_data then return nil end
+-- Resolve the same roster for the menu and spawn without changing the round
+-- definition. Relations and the actor's faction can change between matches.
+function get_tournament_sections(round_data)
     local sections = {}
     local a_fac = get_actor_faction()
-    for _, sec in ipairs(round_data.sections or {}) do
-        local safe_sec = (round_data.squad_type == "stalker") and get_safe_enemy_section(sec, a_fac) or sec
-        if not safe_sec or not ini_sys:section_exist(safe_sec) then
-            printe("! xcvb arena: Missing combatant section: %s", tostring(safe_sec))
+    for i, sec in ipairs(round_data.sections or {}) do
+        sections[i] = (round_data.squad_type == "stalker") and get_safe_enemy_section(sec, a_fac) or sec
+    end
+    return sections
+end
+
+function spawn_tournament_squad(round_data)
+    if not round_data then return nil end
+    local sections = get_tournament_sections(round_data)
+    for _, sec in ipairs(sections) do
+        if not ini_sys:section_exist(sec) then
+            printe("! xcvb arena: Missing combatant section: %s", tostring(sec))
             return nil
         end
-        sections[#sections + 1] = safe_sec
     end
     if #sections == 0 then printe("! xcvb arena: Empty round combatant list"); return nil end
     local r_idx = round_data.id or (round_data.wave or 1)
@@ -2722,6 +2765,25 @@ function exit_arena_night_mode()
     pcall(collectgarbage, "collect")
 end
 
+-- Prefer the round weapon through Anomaly's normal AI selection callback.
+-- An item created on the server may not yet be attached on the client.
+-- Never destroy the weapon the planner is using during that transition.
+function get_tournament_weapon(npc)
+    local id = npc and npc:id()
+    local entry = id and tournament_weapons[id]
+    if not (entry and arena_spawned_combatant_ids[id] and npc:alive()) then return end
+    if not xcvb_arena_fight or entry.squad ~= xcvb_arena_fight.tournament_enemy_squad_id then return end
+    local gun = level.object_by_id(entry.id)
+    if not gun or gun:section() ~= entry.section then return end
+    local owner = gun:parent()
+    if owner and owner:id() == id then return gun end
+end
+
+local function choose_tournament_weapon(npc, current, flags)
+    local gun = get_tournament_weapon(npc)
+    if gun and flags then flags.gun_id = gun:id() end
+end
+
 function equip_tournament_combatant_loadout(npc, round_data, member_idx)
     if not (npc and npc:alive() and IsStalker and IsStalker(npc)) then return end
     if not (round_data and round_data.weapons and #round_data.weapons > 0) then return end
@@ -2744,37 +2806,36 @@ function equip_tournament_combatant_loadout(npc, round_data, member_idx)
     end
     if not ini_sys:section_exist(wpn_sec) then return end
 
-    local already_has = false
-    npc:iterate_inventory(function(owner, item)
-        if item and item:section() == wpn_sec then
-            already_has = true
-        end
-    end, npc)
-    if already_has then
-        ensure_npc_combat_loadout(npc)
-        return
+    local id = npc:id()
+    local squad_id = xcvb_arena_fight.tournament_enemy_squad_id
+    if not squad_id or not arena_spawned_combatant_ids[id] then return end
+
+    -- Intro completion, aggro retries and save restoration can all reach here.
+    -- Keep the original assignment even if squad indices shifted after a death.
+    local assigned = tournament_weapons[id]
+    if assigned and assigned.squad == squad_id then
+        local existing = alife_object(assigned.id)
+        if existing and existing.parent_id == id and existing:section_name() == assigned.section then return end
     end
 
-    -- Remove other weapons to ensure the exact weapon from the round description
-    local items_to_remove = {}
-    npc:iterate_inventory(function(owner, item)
-        if item and IsWeapon and IsWeapon(nil, item:clsid()) then
-            table.insert(items_to_remove, item:id())
-        end
+    local baseline = get_weapon_ammo(wpn_sec)
+    local weapon_id
+    npc:iterate_inventory(function(_, item)
+        if item and item:section() == wpn_sec then weapon_id = item:id() end
     end, npc)
-    for _, id in ipairs(items_to_remove) do
-        alife_release_id(id)
+    if not weapon_id then
+        local created = alife_create_item(wpn_sec, npc)
+        if not created then return end
+        weapon_id = created.id
     end
 
-    -- Create specified weapon in inventory
-    alife_create_item(wpn_sec, npc)
-    local ammo_sec = get_weapon_ammo(wpn_sec)
-    ammo_sec = xcvb_arena_artigrok.npc_ammo(npc, wpn_sec, ammo_sec)
-    if ammo_sec and ini_sys:section_exist(ammo_sec) then
-        for _ = 1, 8 do
-            alife_create_item(ammo_sec, npc)
-        end
-    end
+    -- Supply only this weapon. The live inventory can still list the original
+    -- guns here, and querying best_weapon during item delivery is unsafe.
+    local ammo_sec = xcvb_arena_artigrok.npc_ammo(npc, wpn_sec, baseline, weapon_id)
+    if not ammo_sec or not ini_sys:section_exist(ammo_sec) then return end
+    if not alife_create_item(ammo_sec, npc) then return end
+    for _ = 2, 8 do alife_create_item(ammo_sec, npc) end
+    tournament_weapons[id] = {id = weapon_id, section = wpn_sec, squad = squad_id}
 
     -- Gran Campeon (Ronda 15): 'El Verdugo'
     if round_data.id == 15 and member_idx == 1 then
@@ -2784,7 +2845,6 @@ function equip_tournament_combatant_loadout(npc, round_data, member_idx)
             end
         end)
     end
-    ensure_npc_combat_loadout(npc)
 end
 
 endless_restricted_stalkers = {}
@@ -5620,6 +5680,122 @@ function update_enemy_spawn_facing()
     end
 end
 
+-- Betting uses the native wounded action, not the low-HP heuristic used
+-- to avoid disturbing hurt NPCs. A standing fighter can still win at 1% HP.
+local function betting_downed(npc)
+    if npc.wounded then return npc:wounded() end
+    return IsWounded and IsWounded(npc) or false
+end
+
+local function finishing_weapon(shooter, victim)
+    local target = shooter:best_enemy()
+    if target and target:id() ~= victim:id() then return end
+    if not target and not shooter:see(victim) then return end
+    local from, to = shooter:center(false), victim:center(false)
+    local distance = from:distance_to(to)
+    if distance < 0.05 or distance > 4 then return end
+    local weapon = shooter:active_item()
+    if not (weapon and IsWeapon(weapon)) or (is_knife and is_knife(weapon)) then return end
+    if weapon:get_ammo_in_magazine() <= 0 then return end
+
+    -- make_enemy_visible can bypass perception in the Arena. Check geometry
+    -- and intervening fighters even if the AI already has a target.
+    local dir = vector():sub(to, from):normalize()
+    local ray = ray_pick(from, dir, distance, rq_target.rqtBoth, shooter)
+    if ray:query() then
+        local obstacle = ray:get_object()
+        if not obstacle or obstacle:id() ~= victim:id() then return end
+    end
+    return weapon, distance
+end
+
+local function try_finisher(victim, team, standing, state, now)
+    local shooter, gun, nearest
+    for id, other in pairs(standing) do
+        if other ~= team then
+            local npc = level.object_by_id(id)
+            local weapon, distance = finishing_weapon(npc, victim)
+            if weapon and (id == state.shooter or not nearest or distance < nearest) then
+                shooter, gun, nearest = npc, weapon, distance
+                if id == state.shooter then break end
+            end
+        end
+    end
+    if not shooter then
+        state.shooter = nil
+    elseif state.shooter ~= shooter:id() then
+        -- Give the native planner a chance first, then request a single shot.
+        shooter:set_sight(victim, true, true)
+        shooter:set_item(object.fire1, gun, 1, 1000)
+        state.shooter, state.ordered = shooter:id(), now
+    elseif now - state.ordered >= 1500 then
+        -- The same armed rival is still in position with a clear line of fire.
+        return shooter
+    end
+end
+
+-- Called only during a live bet. The timers belong to this match; no object
+-- pointers survive a tick. Never kill while iterating a squad's members.
+function update_betting_wounded(camera, squad_ids, now)
+    if now < (camera.next_wound_check or 0) then return end
+    camera.next_wound_check = now + 400
+    local previous = camera.downed or {}
+    local downed, standing, active = {}, {}, {}
+    for team, squad_id in pairs(squad_ids) do
+        local squad = alife_object(squad_id)
+        if squad then
+            for member in squad:squad_members() do
+                local id = member.id
+                local npc = level.object_by_id(id)
+                if not npc then
+                    -- A squad member still coming online may be able to fight.
+                    active[team] = true
+                elseif arena_spawned_combatant_ids[id] and id ~= 0 and npc:alive() then
+                    local human = IsStalker(npc)
+                    if human and betting_downed(npc) then
+                        downed[id] = previous[id] or {since = now, team = team}
+                    else
+                        active[team] = true
+                        if human then standing[id] = team end
+                    end
+                end
+            end
+        end
+    end
+    camera.downed = downed
+    for id, state in pairs(downed) do
+        local elapsed = now - state.since
+        if elapsed >= 1600 and now >= (state.retry or 0) then
+            local victim = level.object_by_id(id)
+            if victim and victim:alive() and betting_downed(victim) then
+                local ok, killer = pcall(try_finisher, victim, state.team, standing, state, now)
+                if not ok then
+                    if not camera.wound_error then
+                        printe("! xcvb arena: Cannot order finishing shot: %s", tostring(killer))
+                        camera.wound_error = true
+                    end
+                    state.shooter, killer = nil, nil
+                end
+                -- If nobody on the side can fight and the planner cannot
+                -- reach the victim, let them bleed out without player credit.
+                if killer or (elapsed >= 10000 and not state.shooter and not active[state.team]) then
+                    state.retry = now + 3000
+                    local source = killer or victim
+                    local sent, err = pcall(victim.kill, victim, source, false)
+                    if not sent then
+                        -- Older Lua bindings expose only the killer argument.
+                        sent, err = pcall(victim.kill, victim, source)
+                        if not sent then printe("! xcvb arena: Wounded death failed: %s", tostring(err)) end
+                    end
+                    -- GE_DIE is asynchronous. Let the normal squad callback
+                    -- resolve victory and rewards before considering another.
+                    return
+                end
+            end
+        end
+    end
+end
+
 -- Only arena-owned incapacitated stalkers are eligible; leave ordinary NPCs alone.
 -- Allow a recovery window, then finish a persistent downed state through the
 -- engine's normal death path so the squad's death callbacks can advance combat.
@@ -5666,7 +5842,7 @@ function is_npc_wounded(npc)
     if not (IsStalker and IsStalker(npc)) then return false end
     local wounded = false
     pcall(function()
-        if IsWounded and IsWounded(npc) then
+        if (npc.wounded and npc:wounded()) or (IsWounded and IsWounded(npc)) then
             wounded = true
             return
         end
@@ -5907,79 +6083,97 @@ local mutant_species_defs = {
     },
 }
 
-local function pick_valid_mutant_sec(sec_list, fallback_sec)
-    if sec_list then
-        for _, s in ipairs(sec_list) do
-            if ini_sys and ini_sys:section_exist(s) then
-                return s
-            end
-        end
+-- Preview the same roster size as the spawn code without rolling random variants.
+function get_battle_royale_team_size(team)
+    local count = 3
+    if team.members and #team.members > 0 then
+        count = #team.members
+    elseif team.mutant then
+        local def = mutant_species_defs[team.mutant] or mutant_species_defs.snork
+        count = def.base_count + (def.support_count or 0)
     end
-    if fallback_sec and ini_sys and ini_sys:section_exist(fallback_sec) then
-        return fallback_sec
-    end
-    return (sec_list and sec_list[1]) or fallback_sec or "snork_normal"
+    return count * (team.mult or 1)
 end
 
-function get_squad_for_mutant(mut_key)
-    local key = mut_key or "snork"
+-- The selector and the spawner must use the same installed variants.
+local battle_mutants = {}
+local function mutant_variants(sections, species)
+    local valid = {}
+    for _, section in ipairs(sections) do
+        if ini_sys:section_exist(section) then valid[#valid + 1] = section end
+    end
+    if #valid > 0 then return valid end
+    return available_betting_mutants()[species]
+end
+
+local function mutant_roster(key)
     local def = mutant_species_defs[key]
-    if not def then
-        def = mutant_species_defs["snork"]
-        key = "snork"
-    end
-
-    local secs = {}
-    local pwr = def.power or 6
-    local base_cnt = def.base_count or 3
-
-    for i = 1, base_cnt do
-        local rand_sec = def.sections[math.random(1, #def.sections)]
-        local chosen = pick_valid_mutant_sec({ rand_sec }, def.sections[1])
-        secs[#secs + 1] = chosen
-    end
-
-    if def.support_sections and def.support_count then
-        for i = 1, def.support_count do
-            local rand_sec = def.support_sections[math.random(1, #def.support_sections)]
-            local chosen = pick_valid_mutant_sec({ rand_sec }, def.support_sections[1])
-            secs[#secs + 1] = chosen
+    if not def then return nil end
+    if battle_mutants[key] == nil then
+        local variants = mutant_variants(def.sections, key)
+        local support = def.support_sections and mutant_variants(def.support_sections, "pseudodog")
+        if variants and (not def.support_count or support) then
+            battle_mutants[key] = {base = variants, support = support}
+        else
+            battle_mutants[key] = false
         end
     end
-
-    return secs, pwr, key
+    return battle_mutants[key]
 end
 
-function get_squad_for_faction(fac_key, amount)
-    local amt = amount or 3
-    if mutant_species_defs[fac_key] then
-        return get_squad_for_mutant(fac_key)
+function is_battle_team_available(key, mutants)
+    if mutants then return not not mutant_roster(key) end
+    return not not faction_roster(key)
+end
+
+function get_squad_for_mutant(key)
+    local roster = mutant_roster(key)
+    if not roster then return {}, 0 end
+    local def = mutant_species_defs[key]
+    local secs = {}
+    for i = 1, def.base_count do
+        secs[#secs + 1] = roster.base[math.random(#roster.base)]
     end
-    if fac_key == "mutant" then
-        local t, p = get_mutant_team(amt)
-        if not t or #t == 0 then
-            t = { "snork_normal", "snork_normal", "boar_normal" }
-            p = 10
+    for i = 1, def.support_count or 0 do
+        secs[#secs + 1] = roster.support[math.random(#roster.support)]
+    end
+    return secs, def.power, key
+end
+
+function get_squad_for_faction(key, amount)
+    if key == "duty" then key = "dolg" end
+    if key == "military" then key = "army" end
+    local variants = faction_roster(key)
+    if not variants then return {}, 0 end
+    local members, power = {}, 0
+    for i = 1, amount or 3 do
+        local section = variants[math.random(#variants)]
+        members[i] = section
+        power = power + stalkers_power_t[tonumber(section:sub(-1))]
+    end
+    return members, power, key
+end
+
+-- Snapshot all teams before the menu closes. Validate again for direct calls
+-- to the fight controller, without rerolling a prepared match.
+function get_battle_rosters(match)
+    local count = match.num_teams
+    if (count ~= 3 and count ~= 4) or not match.teams then return nil end
+    local mutants = match.submode == "mutants"
+    local rosters = {}
+    for index = 1, count do
+        local team = match.teams[index]
+        local key = team and team[mutants and "mutant" or "faction"]
+        if not is_battle_team_available(key, mutants) then return nil, index end
+        local members = team.members
+        if not members or #members == 0 then
+            if mutants then members = get_squad_for_mutant(key)
+            else members = get_squad_for_faction(key, 3) end
         end
-        return t, p, "mutant"
+        if not is_betting_team_ready(members) then return nil, index end
+        rosters[index] = {faction = team.faction, mutant = team.mutant, members = members, mult = team.mult or 1}
     end
-    
-    local k = fac_key or "stalker"
-    if k == "duty" then k = "dolg" end
-    if k == "military" then k = "army" end
-    
-    local ranks = stalkers_t[k] or stalkers_t["stalker"]
-    local ret_ar = {}
-    local pwr = 0
-    for i = 1, amt do
-        local rank_val = ranks[math.random(1, #ranks)]
-        local sec_fac = k
-        if k == "army" then sec_fac = "military" elseif k == "dolg" then sec_fac = "duty" end
-        local sec = "sim_default_" .. sec_fac .. "_" .. rank_val
-        ret_ar[#ret_ar + 1] = sec
-        pwr = pwr + (stalkers_power_t[rank_val] or 3)
-    end
-    return ret_ar, pwr, k
+    return rosters
 end
 
 function update_battle_royale_targets(squads)
@@ -6240,6 +6434,9 @@ local faction_names_t = {
     ecolog = "st_arena_bc_fac_ecolog",
     renegade = "st_arena_bc_fac_renegade",
     zombied = "st_arena_bc_fac_zombied",
+    monolith = "st_arena_bc_fac_monolith",
+    greh = "st_arena_bc_fac_greh",
+    isg = "st_arena_bc_fac_isg",
     mutant = "st_arena_bc_fac_mutant",
 }
 
@@ -6256,6 +6453,9 @@ local faction_names_fallback = {
     ecolog = "Ecologists",
     renegade = "Renegades",
     zombied = "Zombified",
+    monolith = "Monolith",
+    greh = "Sin",
+    isg = "UNISG",
     mutant = "Mutants",
 }
 
@@ -6308,6 +6508,15 @@ local mutant_names_fallback = {
     zombie = "Zombies",
     tushkano = "Rodents",
 }
+
+-- A psy-dog squad also contains pseudodogs. Resolve the individual section.
+function get_mutant_species(section)
+    for species in pairs(mutant_names_t) do
+        if section == species or section:sub(1, #species + 1) == species .. "_" then
+            return species
+        end
+    end
+end
 
 function get_mutant_name(mut_key)
     local key = mut_key or "snork"
@@ -7629,6 +7838,7 @@ function install_disguise_safeguard()
 end
 
 function on_game_start()
+    RegisterScriptCallback("npc_on_choose_weapon", choose_tournament_weapon)
     if xcvb_arena_runtime then xcvb_arena_runtime.protect(xcvb_arena_utils) end
 end
 

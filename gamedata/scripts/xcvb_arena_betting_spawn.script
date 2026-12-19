@@ -1,0 +1,143 @@
+-- Plan the entire match before creating squads or charging the player.
+-- Each row samples the arena floor at x = 144.2 + 1.4 * column, starting at 0.
+-- The letters are the Bar game vertices from both shipped all.spawn cross tables.
+-- A dot skips a missing or obstructed cell. Resolve level IDs on the live map:
+-- the Arena-only profile and the expanded Bar have different node numbering.
+local graph_ids = {S=1684, N=1796, W=1710, E=1717}
+local arena_rows = {
+    { 81.2, "SSS.SSSSSSS."},
+    { 82.6, "SSS.SSSSSS.."},
+    { 84.0, "SS..SSSSSS.."},
+    { 85.4, "SSSSSSSSSSSS"},
+    { 86.8, "SSSSSSSSSSSE"},
+    { 88.2, "SS.SSSSSS.EE"},
+    { 89.6, "W...SSS...EE"},
+    { 91.0, "W...SSW..EEE"},
+    { 92.4, "WWWWWWWWWEEE"},
+    { 93.8, "WWWWWWWWWEEE"},
+    {116.2, "WWWWWWEEEEE."},
+    {117.6, "WWWWWWEEEEE."},
+    {119.0, "WW.WWNNNE.E."},
+    {120.4, "WWWWNNNNNEEE"},
+    {121.8, "NNNNNNNNNNEE"},
+    {123.2, "NNN....NNNNN"},
+    {124.6, "NNN...NN...N"},
+    {126.0, "NNNNNNNN...."},
+    {127.4, "N.NNNNNN...."},
+    {128.8, "N..NNNNN...N"},
+}
+
+local function arena_candidates(index, team_count)
+    local base
+    if team_count == 2 then
+        base = xcvb_arena_utils.get_team_pos(index)
+    else
+        base = xcvb_arena_utils.get_battle_royale_pos(index, team_count)
+    end
+    if not base then return {} end
+
+    -- The three-team layout has one team at the north gate and two in the
+    -- south. In shared halves leave a clear strip between the starting sides.
+    local north = base.z > 105
+    local split = team_count == 4 or (team_count == 3 and not north)
+    local candidates = {}
+    for _, row in ipairs(arena_rows) do
+        local z, cells = row[1], row[2]
+        if (z > 105) == north then
+            for column = 1, #cells do
+                local x = 144.2 + 1.4 * (column - 1)
+                local gvid = graph_ids[cells:sub(column, column)]
+                if gvid and (not split or (base.x < 152 and x < 150) or (base.x > 152 and x > 153)) then
+                    local lvid = level.vertex_id(vector():set(x, base.y, z))
+                    if lvid and lvid >= 0 and lvid < 4294967295 then
+                        local pos = level.vertex_position(lvid)
+                        -- The existing gate anchors are about 1 m above the AI floor.
+                        if pos and math.abs(pos.y - base.y) < 1.5
+                            and (pos.x-x)^2 + (pos.z-z)^2 < 0.04 then
+                            candidates[#candidates+1] = {pos=pos, lvid=lvid, gvid=gvid}
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local function distance(slot)
+        return (slot.pos.x-base.x)^2 + (slot.pos.z-base.z)^2
+    end
+    table.sort(candidates, function(a,b)
+        local da, db = distance(a), distance(b)
+        if da == db then return a.lvid < b.lvid end
+        return da < db
+    end)
+    return candidates
+end
+
+local function reserve(candidates, count, taken)
+    local slots = {}
+    -- Prefer room for large mutants. Dense squads may use adjacent cells but
+    -- never the same vertex, even if two formations share a point.
+    for _, spacing in ipairs({2.7, 1.3}) do
+        for _, slot in ipairs(candidates) do
+            local clear = true
+            for _, other in ipairs(taken) do
+                if other.lvid == slot.lvid
+                    or (slot.pos.x-other.pos.x)^2 + (slot.pos.z-other.pos.z)^2 < spacing^2 then
+                    clear = false
+                    break
+                end
+            end
+            if clear then
+                slots[#slots+1], taken[#taken+1] = slot, slot
+                if #slots == count then return slots end
+            end
+        end
+    end
+end
+
+function prepare(map, teams)
+    if map ~= "arena" and map ~= "factory" then return nil, "invalid_map" end
+    if not (level and level.name and level.name() == "l05_bar" and level.vertex_position)
+        or (map == "arena" and not level.vertex_id) then return nil, "missing_navigation" end
+    if type(teams) ~= "table" or #teams < 2 or #teams > 4
+        or (map == "factory" and #teams ~= 2) then return nil, "invalid_teams" end
+
+    local plan, taken, checked = {}, {}, {}
+    local graph = game_graph and game_graph()
+    for i = 1, #teams do
+        local team = teams[i]
+        if type(team) ~= "table" or type(team.members) ~= "table" or #team.members == 0 then
+            return nil, "invalid_team"
+        end
+        local mult = team.mult
+        if mult == nil then mult = 1 end
+        if type(mult) ~= "number" or mult < 1 or mult > 5 or mult % 1 ~= 0 then
+            return nil, "invalid_multiplier"
+        end
+        for j = 1, #team.members do
+            local section = team.members[j]
+            if type(section) ~= "string" or section == "" or not ini_sys or not ini_sys:section_exist(section) then
+                return nil, "missing_section"
+            end
+        end
+        local candidates
+        if map == "factory" then
+            candidates = xcvb_arena_factory.get_formation_slots(i)
+        else
+            candidates = arena_candidates(i, #teams)
+        end
+        local slots = reserve(candidates, #team.members * mult, taken)
+        if not slots then return nil, "insufficient_slots" end
+        -- A mismatched all.spawn can assign a valid-looking ID to another level.
+        for _, slot in ipairs(slots) do
+            local id = slot.gvid
+            if graph and not checked[id] then
+                if not graph:valid_vertex_id(id) or alife():level_name(graph:vertex(id):level_id()) ~= "l05_bar" then
+                    return nil, "wrong_graph"
+                end
+                checked[id] = true
+            end
+        end
+        plan[i] = {slots=slots}
+    end
+    return plan
+end

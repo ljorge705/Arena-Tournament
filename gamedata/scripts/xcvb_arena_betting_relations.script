@@ -1,0 +1,105 @@
+-- Match the effective pSettings data used by MONSTER_COMMUNITY. Reading a
+-- separate copy of game_relations.ltx would miss profile and DLTX overrides.
+local cached_ini, matrix
+local species_by_section = {}
+
+local function read(section, key)
+    if not ini_sys or not ini_sys:section_exist(section) then return nil end
+    if ini_sys:line_exist(section, key) then return ini_sys:r_string(section, key) end
+end
+
+-- Preserve empty fields. Dropping one would shift every subsequent column.
+local function fields(line)
+    local values = {}
+    if not line then return values end
+    line = line:gsub(",%s*$", "")
+    for field in (line .. ","):gmatch("([^,]*),") do
+        values[#values + 1] = field:match("^%s*(.-)%s*$")
+    end
+    return values
+end
+
+local function load_matrix()
+    local tokens = fields(read("monster_communities", "communities"))
+    if #tokens == 0 or #tokens % 2 ~= 0 then return nil end
+    local names, rows = {}, {}
+    -- ini_id_loader.h LoadItemData<1> assigns columns by position in
+    -- (id, team) pairs. Team numbers are not relation column indices.
+    for i = 1, #tokens, 2 do
+        local id = tokens[i]
+        if id == "" or rows[id] or not tonumber(tokens[i + 1]) then return nil end
+        names[#names + 1] = id
+        rows[id] = {}
+    end
+    for _, from in ipairs(names) do
+        local values = fields(read("monster_relations", from))
+        for i, to in ipairs(names) do
+            -- CEntityAlive::tfGetRelationType recognizes exactly these two
+            -- hostile values. Unknown or missing cells never grant hostility.
+            local value = tonumber(values[i])
+            rows[from][to] = value == -1 or value == -2
+        end
+    end
+    return rows
+end
+
+function reset_cache()
+    cached_ini, matrix, species_by_section = ini_sys, nil, {}
+end
+
+function species(section)
+    if cached_ini ~= ini_sys then reset_cache() end
+    if type(section) ~= "string" or section == "" or not ini_sys then return nil, "missing_section" end
+    local name = species_by_section[section]
+    if name then return name end
+    if not ini_sys:section_exist(section) then return nil, "missing_section" end
+    name = read(section, "species")
+    if not name or name == "" then return nil, "missing_species" end
+    species_by_section[section] = name
+    return name
+end
+
+-- A multiplier repeats the same members. Check each distinct species once
+-- per team, including support members, against every other team.
+function compatible(teams)
+    if type(teams) ~= "table" or #teams < 2 then return false, "invalid_teams" end
+    if cached_ini ~= ini_sys then reset_cache() end
+    if matrix == nil then matrix = load_matrix() or false end
+    if not matrix then return false, "missing_relations" end
+    local previous = {}
+    for i = 1, #teams do
+        local members = teams[i] and teams[i].members
+        if type(members) ~= "table" or #members == 0 then return false, "invalid_teams" end
+        local current = {}
+        for j = 1, #members do
+            local name, reason = species(members[j])
+            if not name then return false, reason end
+            if not matrix[name] then return false, "missing_relations" end
+            current[name] = true
+        end
+        for a in pairs(current) do
+            for b in pairs(previous) do
+                if not matrix[a][b] or not matrix[b][a] then return false, "non_hostile" end
+            end
+            -- Do not compare members of the same team with each other.
+        end
+        for name in pairs(current) do previous[name] = true end
+    end
+    return true
+end
+
+-- Script relation() returns ALife::ERelationType, not the signed LTX value.
+-- alife_space.h defines WorstEnemy = 3, which this fork does not export by name.
+local function is_enemy(relation)
+    return relation == game_object.enemy or relation == 3
+end
+
+local function mutually_hostile(a, b)
+    return is_enemy(a:relation(b)) and is_enemy(b:relation(a))
+end
+
+function hostile(a, b)
+    if not a or not b or a == b then return false end
+    local ok, result = pcall(mutually_hostile, a, b)
+    return ok and result == true
+end
