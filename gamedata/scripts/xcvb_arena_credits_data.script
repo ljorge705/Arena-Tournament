@@ -1,4 +1,4 @@
--- Generated from credits_all_users1.json; unique IDs and usernames.
+-- Existing supporter order preserved. Updated from credits_all_users2.json.
 supporters = {
     {username="dizzy8175", globalName="Dizzy", texture="xcvb_credits_avatar_01", name_texture="xcvb_credits_name_01"},
     {username="grey.f0x", globalName="grey", texture="xcvb_credits_avatar_02", name_texture="xcvb_credits_name_02"},
@@ -41,4 +41,5 @@ supporters = {
     {username="saloeater", globalName="SaloEater", texture="xcvb_credits_avatar_39", name_texture="xcvb_credits_name_39"},
     {username="norwegianpower", globalName="NorwegianPower", texture="xcvb_credits_avatar_40", name_texture="xcvb_credits_name_40"},
     {username="itzsnipez", globalName="All Father ツ", texture="xcvb_credits_avatar_41", name_texture="xcvb_credits_name_41"},
+    {username="shimi._.", globalName="Shimi", texture="xcvb_credits_avatar_42", name_texture="xcvb_credits_name_42"},
 }

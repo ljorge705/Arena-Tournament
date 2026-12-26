@@ -82,5 +82,7 @@
     <texture id="xcvb_credits_name_40" x="1344" y="648" width="432" height="64"/>
     <texture id="xcvb_credits_avatar_41" x="516" y="836" width="56" height="56"/>
     <texture id="xcvb_credits_name_41" x="0" y="900" width="432" height="64"/>
+    <texture id="xcvb_credits_avatar_42" x="580" y="836" width="56" height="56"/>
+    <texture id="xcvb_credits_name_42" x="448" y="900" width="432" height="64"/>
   </file>
 </w>

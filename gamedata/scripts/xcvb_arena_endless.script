@@ -361,6 +361,7 @@ function equip_endless_loadout(wave, difficulty, use_3dssg)
         or {}
 
     -- 5. Spawn armor and helmet
+    local is_custom = custom_loadout.enabled and custom_loadout.weapon_sec and ini_sys:section_exist(custom_loadout.weapon_sec)
     local spawned_outfit_id = nil
     local outfit_sec = nil
     if is_custom and custom_loadout.outfit_sec and custom_loadout.outfit_sec ~= "auto" and ini_sys:section_exist(custom_loadout.outfit_sec) then
@@ -397,7 +398,6 @@ function equip_endless_loadout(wave, difficulty, use_3dssg)
     -- 6. Select Weapon
     local wpn_sec = nil
     local chosen_cls = "rifle"
-    local is_custom = custom_loadout.enabled and custom_loadout.weapon_sec and ini_sys:section_exist(custom_loadout.weapon_sec)
 
     if is_custom then
         wpn_sec = custom_loadout.weapon_sec
@@ -559,27 +559,8 @@ function equip_endless_loadout(wave, difficulty, use_3dssg)
     -- 10. Equip armor, helmet, and weapon into slots with full draw sequence
     local endless_target_slot = (chosen_cls == "pistol") and 1 or 2
 
-    -- Timer 1: Equip Outfit (Slot 7)
+    xcvb_arena_utils.equip_arena_protection(spawned_outfit_id, outfit_sec, spawned_helm_id, helm_sec)
     CreateTimeEvent("arena_equip_endless_e1", "arena_equip_endless_a1", 0.25, function()
-        local outfit_obj = spawned_outfit_id and level.object_by_id(spawned_outfit_id)
-        if not outfit_obj and db.actor then
-            db.actor:iterate_inventory(function(_, itm)
-                if xcvb_arena_utils.is_outfit_item(itm) and xcvb_arena_utils.temporary_arena_item_ids[itm:id()] then
-                    outfit_obj = itm
-                    return true
-                end
-            end, db.actor)
-        end
-        if outfit_obj then
-            db.actor:move_to_slot(outfit_obj, 7)
-            if magazine_binder and magazine_binder.update_loadout_slots then
-                pcall(magazine_binder.update_loadout_slots)
-            end
-            if xcvb_arena_utils and xcvb_arena_utils.ensure_actor_default_comm then
-                pcall(xcvb_arena_utils.ensure_actor_default_comm)
-            end
-        end
-
         local wpn_obj = spawned_wpn_id and level.object_by_id(spawned_wpn_id)
         if not wpn_obj and db.actor then
             db.actor:iterate_inventory(function(_, itm)
@@ -642,23 +623,6 @@ function equip_endless_loadout(wave, difficulty, use_3dssg)
             end
         end
 
-        return true
-    end)
-
-    -- Timer 2: Equip Helmet (Slot 12)
-    CreateTimeEvent("arena_equip_endless_e2", "arena_equip_endless_a2", 0.45, function()
-        local helm_obj = spawned_helm_id and level.object_by_id(spawned_helm_id)
-        if not helm_obj and db.actor then
-            db.actor:iterate_inventory(function(_, itm)
-                if xcvb_arena_utils.is_helmet_item and xcvb_arena_utils.is_helmet_item(itm) and xcvb_arena_utils.temporary_arena_item_ids[itm:id()] then
-                    helm_obj = itm
-                    return true
-                end
-            end, db.actor)
-        end
-        if helm_obj then
-            db.actor:move_to_slot(helm_obj, 12)
-        end
         return true
     end)
 

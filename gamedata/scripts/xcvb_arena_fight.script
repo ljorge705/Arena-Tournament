@@ -614,6 +614,11 @@ function start_tournament_fight(category, round_id, loadout_class, loadout_tier,
         xcvb_arena_utils.restore_actor_equipped_slots()
         return false
     end
+    if not inventory_ready and round_data.squad_type == "stalker"
+        and #xcvb_arena_utils.get_tournament_sections(round_data) == 0 then
+        news_manager.send_tip(db.actor, gt("st_arena_bc_unavailable"), 0, nil, 5000)
+        return false
+    end
     local random_eq = not xcvb_arena_main.personal_equipment and xcvb_arena_mcm.get_config("random_equipment")
     if random_eq ~= false and not inventory_compatible() then return false end
     if random_eq ~= false and not inventory_ready then
@@ -627,6 +632,7 @@ function start_tournament_fight(category, round_id, loadout_class, loadout_tier,
             return true
         end
     end
+    xcvb_arena_utils.clear_previous_arena_bodies()
     xcvb_arena_artigrok.begin_match()
     xcvb_arena_personal_loadout.capture()
     tournament_inventory_stored = random_eq ~= false
@@ -862,7 +868,6 @@ function end_tournament_fight(is_victory)
         xcvb_arena_utils.clean_tournament_squad(tournament_enemy_squad_id)
         tournament_enemy_squad_id = nil
     end
-    xcvb_arena_utils.clean_arena_corpses()
 
     if tournament_inventory_stored then
         xcvb_arena_utils.restore_actor_inventory()
@@ -965,6 +970,7 @@ function end_tournament_fight(is_victory)
     tournament_enemy_squad_id = nil
     current_tournament_category = nil
     current_tournament_round_id = nil
+    xcvb_arena_utils.clean_arena_corpses()
     if not is_medic_rescuing then
         schedule_auto_open_arena_gui(1.2)
     end
@@ -1242,8 +1248,7 @@ function start_arena_fight(bout_idx)
     end
     local b_idx = bout_idx or xcvb_arena_main.selected_spec_bout or 1
     local main_t = xcvb_arena_main.arena_main_t[b_idx]
-    if not main_t or not xcvb_arena_utils.is_betting_team_ready(main_t.team1)
-        or not xcvb_arena_utils.is_betting_team_ready(main_t.team2) then
+    if not xcvb_arena_utils.is_spectator_bout_ready(main_t) then
         printe("! xcvb arena: No valid roster for betting bout %s", tostring(b_idx))
         return false
     end
@@ -1449,48 +1454,10 @@ function end_arena_fight(winner_team)
         db.actor:give_money(reward)
     end
     
-    local function arena_safe_release_id(id)
-        pcall(function()
-            RemoveTimeEvent("custom_update" .. id, "custom_resupply" .. id)
-            RemoveTimeEvent("arena_aggro_" .. id, "aggro_" .. id)
-            if safe_release_manager and safe_release_manager.release then
-                safe_release_manager.release({id = id})
-            else
-                alife_release_id(id)
-            end
-        end)
-    end
-    
-    local squad1 = squad_team_1_id and alife_object(squad_team_1_id)
-    if squad1 and string.find(squad1:section_name(), "arena_") then
-        pcall(function()
-            local member_ids = {}
-            for member in squad1:squad_members() do
-                member_ids[#member_ids + 1] = member.id
-            end
-            for _, member_id in ipairs(member_ids) do
-                arena_safe_release_id(member_id)
-            end
-            arena_safe_release_id(squad_team_1_id)
-        end)
-    end
-    
-    local squad2 = squad_team_2_id and alife_object(squad_team_2_id)
-    if squad2 and string.find(squad2:section_name(), "arena_") then
-        pcall(function()
-            local member_ids = {}
-            for member in squad2:squad_members() do
-                member_ids[#member_ids + 1] = member.id
-            end
-            for _, member_id in ipairs(member_ids) do
-                arena_safe_release_id(member_id)
-            end
-            arena_safe_release_id(squad_team_2_id)
-        end)
-    end
-    
-    xcvb_arena_utils.clean_arena_corpses()
+    xcvb_arena_utils.clean_tournament_squad(squad_team_1_id)
+    xcvb_arena_utils.clean_tournament_squad(squad_team_2_id)
     disable_info("xcvb_arena_started")
+    xcvb_arena_utils.clean_arena_corpses()
     xcvb_arena_main.cur_reward = 0
     xcvb_arena_main.team_bet = 0
     squad_team_1_id = nil
@@ -1522,7 +1489,7 @@ function start_battle_royale_fight(br_data)
         for i, team in ipairs(rosters) do factions[i] = team.faction end
         if not xcvb_arena_utils.are_battle_royale_factions_hostile(factions) then
             news_manager.send_tip(db.actor, gt("st_arena_bc_invalid_factions"), 0, nil, 8000)
-            return
+            return false
         end
     end
     cancel_player_combat_events()
@@ -1698,36 +1665,11 @@ function end_battle_royale(winner_team_idx)
         db.actor:give_money(battle_royale_reward)
     end
 
-    local function arena_safe_release_id(id)
-        pcall(function()
-            RemoveTimeEvent("custom_update" .. id, "custom_resupply" .. id)
-            RemoveTimeEvent("arena_aggro_" .. id, "aggro_" .. id)
-            if safe_release_manager and safe_release_manager.release then
-                safe_release_manager.release({id = id})
-            else
-                alife_release_id(id)
-            end
-        end)
-    end
-
     for _, sq_id in pairs(battle_royale_squad_ids) do
-        local squad = alife_object(sq_id)
-        if squad and string.find(squad:section_name(), "arena_") then
-            pcall(function()
-                local member_ids = {}
-                for member in squad:squad_members() do
-                    member_ids[#member_ids + 1] = member.id
-                end
-                for _, member_id in ipairs(member_ids) do
-                    arena_safe_release_id(member_id)
-                end
-                arena_safe_release_id(sq_id)
-            end)
-        end
+        xcvb_arena_utils.clean_tournament_squad(sq_id)
     end
-
-    xcvb_arena_utils.clean_arena_corpses()
     disable_info("xcvb_battle_royale_started")
+    xcvb_arena_utils.clean_arena_corpses()
     battle_royale_squad_ids = {}
     battle_royale_team_faction = {}
     battle_royale_announced_eliminations = {}
@@ -1772,6 +1714,7 @@ function start_endless_fight(enemy_type, start_wave, difficulty, use_3dssg, vari
             return true
         end
     end
+    xcvb_arena_utils.clear_previous_arena_bodies()
     xcvb_arena_artigrok.begin_match()
     xcvb_arena_personal_loadout.capture()
     xcvb_arena_main.endless_selected_variant = variant or "classic"
@@ -2474,7 +2417,6 @@ function end_endless_fight(is_victory, voluntary_leave)
         end
         endless_enemy_squad_ids = {}
     end
-    xcvb_arena_utils.clean_arena_corpses()
     if xcvb_arena_companions and xcvb_arena_companions.reset_arena_credits then
         xcvb_arena_companions.reset_arena_credits()
     end
@@ -2519,6 +2461,7 @@ function end_endless_fight(is_victory, voluntary_leave)
     end
     disable_info("xcvb_endless_started")
     is_endless_mode = false
+    xcvb_arena_utils.clean_arena_corpses()
     endless_enemy_squad_ids = {}
     endless_wave = 1
     endless_reward = 0
@@ -2745,6 +2688,9 @@ function actor_on_update()
                         local npc = level.object_by_id(m.id)
                         if npc and npc:alive() then
                             local incapacitated = xcvb_arena_utils.handle_arena_wounded(npc, tg)
+                            if not incapacitated and not is_medic_rescuing then
+                                xcvb_arena_utils.ensure_opponent_hostility(npc)
+                            end
                             if incapacitated then
                                 -- Let recovery/death finish without resetting its animation.
                             elseif is_night then
@@ -2800,6 +2746,9 @@ function actor_on_update()
                             local npc = level.object_by_id(m.id)
                             if npc and npc:alive() then
                                 local incapacitated = xcvb_arena_utils.handle_arena_wounded(npc, tg)
+                                if not incapacitated and not is_medic_rescuing then
+                                    xcvb_arena_utils.ensure_opponent_hostility(npc)
+                                end
                                 if incapacitated then
                                     -- Let recovery/death finish without resetting its animation.
                                 elseif is_night then
@@ -3066,25 +3015,14 @@ function on_enemy_eval(npc, enemy, flags)
     end
 
     if HI("xcvb_tournament_started") then
-        local npc_squad = get_object_squad(npc)
-        local enemy_squad = enemy and get_object_squad(enemy)
-        local npc_is_tourn = npc_squad and string.find(npc_squad:section_name(), "arena_")
-        local enemy_is_tourn = enemy_squad and string.find(enemy_squad:section_name(), "arena_")
-        
-        if npc_is_tourn and enemy_id == 0 then
+        -- Membership is recorded at spawn and rebuilt on load. The A-Life
+        -- squad link can be absent while the client binder is being attached.
+        local ids = xcvb_arena_utils.arena_spawned_combatant_ids
+        local squad_id = tournament_enemy_squad_id
+        if squad_id and (ids[npc_id] == squad_id or ids[enemy_id] == squad_id) then
             flags.override = true
-            flags.result = true
-            return
-        end
-        if npc_is_tourn and enemy_id ~= 0 then
-            flags.override = true
-            flags.result = false
-            return
-        end
-        if (not npc_is_tourn) and enemy_is_tourn then
-            flags.override = true
-            flags.result = false
-            return
+            flags.result = ids[npc_id] == squad_id and enemy_id == 0
+                and not (intro_cam_active or is_medic_rescuing or tourn_ending or tournament_fight_closed)
         end
         return
     end
@@ -3741,11 +3679,39 @@ function load_state(m_data)
     end
 end
 
+-- GAMMA registers function references at startup. Rebind after registration,
+-- keeping the original handlers (and their private save data) for freeplay.
+local gamma_filters = {}
+local function filter_gamma_callback(module, event, key, check_enemy)
+    local owner = rawget(_G, module)
+    local original = owner and owner[key]
+    if type(original) ~= "function" or gamma_filters[original] then return end
+    local function filtered(npc, other, ...)
+        if arena_participant(npc) or (check_enemy and arena_participant(other)) then return end
+        -- Papitrol's Rostok truce also covers the original arena quest.
+        if module == "gameplay_peace_zone" and npc and level.name() == "l05_bar"
+            and HI("bar_arena_fight") and HI("bar_arena_fight_begin")
+            and xcvb_arena_original_rescue.is_opponent_section(npc:section()) then return end
+        return original(npc, other, ...)
+    end
+    UnregisterScriptCallback(event, original)
+    RegisterScriptCallback(event, filtered)
+    gamma_filters[original] = filtered
+end
+
+local function install_gamma_filters()
+    if not UnregisterScriptCallback then return end
+    filter_gamma_callback("gameplay_peace_zone", "npc_on_before_hit", "npc_on_before_hit")
+    filter_gamma_callback("gameplay_peace_zone", "on_enemy_eval", "on_enemy_eval", true)
+    filter_gamma_callback("grok_killing_friends_reduces_goodwill", "npc_on_death_callback", "relation_kill_check")
+end
+
 function actor_on_first_update()
     if xcvb_arena_runtime and not xcvb_arena_runtime.allowed() then
         if is_fight_in_progress() then interrupted_level = true end
         return
     end
+    install_gamma_filters()
     if xcvb_arena_runtime then xcvb_arena_runtime.actor_on_update() end
     -- Resume normal play if a save was made while spectating, including
     -- old saves with the actor standing on the retired balcony.
@@ -3788,7 +3754,7 @@ function actor_on_first_update()
         local sq = id and alife_object(id)
         if sq then
             for member in sq:squad_members() do
-                xcvb_arena_utils.arena_spawned_combatant_ids[member.id] = true
+                xcvb_arena_utils.arena_spawned_combatant_ids[member.id] = id == tournament_enemy_squad_id and id or true
             end
         end
     end

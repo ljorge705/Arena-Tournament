@@ -868,8 +868,13 @@
 	<string id="st_arena_bc_no_winner">
 		<text>Все бойцы пали! Победителя нет.</text>
 	</string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations"><text>Отношения в королевской битве</text></string>
+	<string id="ui_mcm_xcvb_arena_br_strict"><text>Строгий (по умолчанию)</text></string>
+	<string id="ui_mcm_xcvb_arena_br_flexible"><text>Гибкий</text></string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations_desc"><text>В строгом режиме все группировки должны враждовать друг с другом в вашей игре. Гибкий режим допускает исходные отношения, только если для выбранного числа команд нет подходящего состава. Отношения в самой игре не меняются.</text></string>
+	<string id="st_arena_bc_original_relations"><text>Гибкий режим. В этом бою действуют исходные отношения группировок.</text></string>
 	<string id="st_arena_bc_invalid_factions">
-		<text>Выбранные фракции не враждуют по лору. Измените состав или перемешайте снова.</text>
+		<text>Не все группировки враждуют в вашей игре. Измените состав или перемешайте снова.</text>
 	</string>
 	<string id="st_arena_bc_team_eliminated">
 		<text>%s уничтожена. Осталось команд: %s.</text>

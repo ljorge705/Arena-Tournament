@@ -868,8 +868,13 @@
 	<string id="st_arena_bc_no_winner">
 		<text>All combatants have fallen! There is no victor.</text>
 	</string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations"><text>Battle Royale relations</text></string>
+	<string id="ui_mcm_xcvb_arena_br_strict"><text>Strict (default)</text></string>
+	<string id="ui_mcm_xcvb_arena_br_flexible"><text>Flexible</text></string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations_desc"><text>Strict requires every pair of factions to be enemies in your game. Flexible allows the original rivalries only if no valid lineup exists for the chosen number of teams. Neither option changes faction relations in your game.</text></string>
+	<string id="st_arena_bc_original_relations"><text>Flexible mode is using the original rivalries for this battle.</text></string>
 	<string id="st_arena_bc_invalid_factions">
-		<text>The selected factions are not enemies according to the lore. Change the lineup or randomize again.</text>
+		<text>Some factions are not enemies in your game. Change the teams or randomize again.</text>
 	</string>
 	<string id="st_arena_bc_team_eliminated">
 		<text>%s has been eliminated. %s teams remain.</text>

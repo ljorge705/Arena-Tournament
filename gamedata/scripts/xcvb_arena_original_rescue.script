@@ -2,6 +2,19 @@
 -- Keep completed rounds intact; a lost stalker round can be attempted again.
 local mutants = {"pseudodog", "snork", "bloodsucker", "burer", "savage"}
 
+local opponents = {}
+for round, count in ipairs({1, 1, 2, 5, 2, 6, 1, 4}) do
+    for i = 1, count do
+        local suffix = count == 1 and "" or "_" .. i
+        opponents["bar_arena_stalker_" .. round .. suffix] = true
+    end
+end
+for _, name in ipairs(mutants) do opponents["bar_arena_" .. name] = true end
+
+function is_opponent_section(section)
+    return opponents[section] == true
+end
+
 function active()
     if not db.actor or level.name() ~= "l05_bar" then return false end
     if has_alife_info("bar_arena_fight") and has_alife_info("bar_arena_fight_begin") then
@@ -113,11 +126,21 @@ end
 
 -- Optional removal of the original mutant arena cooldown; never scan object IDs.
 local next_cooldown_check = 0
+local cleanup_pending = true
 function actor_on_update()
     local now = time_global()
     if now < next_cooldown_check then return end
     next_cooldown_check = now + 500
     if not db.actor or level.name() ~= "l05_bar" then return end
+    -- One recovery pass on entering Bar and after the match flags clear.
+    -- Teardown itself can run while the death callback or the arena is active.
+    if has_alife_info("bar_arena_fight") or has_alife_info("bar_arena_start")
+        or xcvb_arena_fight.is_fight_in_progress() then
+        cleanup_pending = true
+    elseif cleanup_pending then
+        cleanup_pending = false
+        xcvb_arena_utils.clear_previous_arena_bodies()
+    end
     if not (xcvb_arena_mcm and xcvb_arena_mcm.get_config("mutant_no_wait") == true) then return end
     if has_alife_info("bar_old_arena_pause") then
         clear("bar_old_arena_pause")
@@ -126,5 +149,5 @@ end
 
 function on_game_start()
     RegisterScriptCallback("actor_on_update", actor_on_update)
-    RegisterScriptCallback("actor_on_net_destroy", function() next_cooldown_check = 0 end)
+    RegisterScriptCallback("actor_on_net_destroy", function() next_cooldown_check, cleanup_pending = 0, true end)
 end

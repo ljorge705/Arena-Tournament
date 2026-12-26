@@ -868,8 +868,13 @@
 	<string id="st_arena_bc_no_winner">
 		<text>Todos los combatientes han ca&#237;do. No hay vencedor.</text>
 	</string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations"><text>Relaciones en Batalla Campal</text></string>
+	<string id="ui_mcm_xcvb_arena_br_strict"><text>Estrictas (predeterminado)</text></string>
+	<string id="ui_mcm_xcvb_arena_br_flexible"><text>Flexibles</text></string>
+	<string id="ui_mcm_xcvb_arena_battle_royale_relations_desc"><text>El modo estricto exige que todas las facciones sean enemigas entre s&#237; en tu partida. El modo flexible permite usar las enemistades originales solo si no hay ninguna combinaci&#243;n v&#225;lida para el n&#250;mero de equipos elegido. No cambia la diplomacia de la partida.</text></string>
+	<string id="st_arena_bc_original_relations"><text>Modo flexible activo. Esta batalla usa las enemistades originales.</text></string>
 	<string id="st_arena_bc_invalid_factions">
-		<text>Las facciones seleccionadas no son enemigas seg&#250;n el lore. Cambia la composici&#243;n o baraja de nuevo.</text>
+		<text>Hay facciones que no son enemigas en tu partida. Cambia los equipos o vuelve a sortearlos.</text>
 	</string>
 	<string id="st_arena_bc_team_eliminated">
 		<text>%s ha sido eliminado. Quedan %s equipos en pie.</text>

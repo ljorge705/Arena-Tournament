@@ -4153,11 +4153,8 @@ function UIXcvbArena:update_spectator_display()
 		end
 	end
 
+	xcvb_arena_main.refresh_spectator_fights()
 	local main_t = xcvb_arena_main.arena_main_t
-	if not main_t or not main_t[1] or not main_t[1].team1 or #main_t[1].team1 == 0 then
-		xcvb_arena_main.generate_spectator_fights()
-		main_t = xcvb_arena_main.arena_main_t
-	end
 	local money = db.actor:money()
 	local stake = xcvb_arena_main.bet_amount or 0
 	local bet_name
@@ -4178,8 +4175,9 @@ function UIXcvbArena:update_spectator_display()
 	end
 
 	self.player_rank:SetText(string.format(gt("st_arena_shop_money_fmt"), money))
+	local unavailable = cur_f == "svss" and #main_t[1].team1 == 0
 	self.player_record:SetText(bet_name and string.format(gt("st_arena_bc_bet_selected"), bet_name, tostring(stake))
-		or gt("st_arena_bc_no_bet"))
+		or gt(unavailable and "st_arena_bc_unavailable" or "st_arena_bc_no_bet"))
 	self.start_btn:Enable(bet_name ~= nil and stake <= money)
 end
 
@@ -4198,6 +4196,11 @@ function UIXcvbArena:on_click_spectator_start()
 	end
 
 	if db.actor:money() < bet then
+		return
+	end
+	if not xcvb_arena_utils.is_spectator_bout_ready(xcvb_arena_main.arena_main_t[bout_idx]) then
+		self:update_spectator_display()
+		news_manager.send_tip(db.actor, gt("st_arena_betting_start_failed"), 0, nil, 6000)
 		return
 	end
 
@@ -4221,11 +4224,6 @@ end
 --------------------------------------------------------------------------------
 -- BATALLA CAMPAL MULTIBANDO & MONSTER VS MONSTER (BETA TESTING)
 --------------------------------------------------------------------------------
-
-local bc_available_factions = {
-	"dolg", "freedom", "killer", "army",
-	"stalker", "bandit", "csky", "ecolog", "renegade", "zombied"
-}
 
 local bc_faction_power = {
 	army = 16,
@@ -4269,8 +4267,9 @@ local bc_mutant_power = {
 }
 
 local function battle_choices(mutants)
+	if not mutants then return xcvb_arena_utils.get_battle_faction_pool() end
 	local pool = {}
-	for _, key in ipairs(mutants and bc_available_mutants or bc_available_factions) do
+	for _, key in ipairs(bc_available_mutants) do
 		if xcvb_arena_utils.is_battle_team_available(key, mutants) then
 			pool[#pool + 1] = key
 		end
@@ -4312,31 +4311,19 @@ function UIXcvbArena:on_click_bc_teams_count(num)
 end
 
 function UIXcvbArena:on_click_bc_randomize()
-	local mutants = self.bc_submode == "mutants"
-	local pool = battle_choices(mutants)
-	if #pool == 0 then return end
-	for i = #pool, 2, -1 do
-		local j = math.random(i)
-		pool[i], pool[j] = pool[j], pool[i]
-	end
-	if mutants then
+	if self.bc_submode == "mutants" then
+		local pool = battle_choices(true)
+		if #pool == 0 then return end
+		for i = #pool, 2, -1 do
+			local j = math.random(i)
+			pool[i], pool[j] = pool[j], pool[i]
+		end
 		for i = 1, 4 do
 			self.bc_monster_teams[i].mutant = pool[(i - 1) % #pool + 1]
 		end
 	else
-		-- Retry incompatible combinations without silently dropping a team.
-		local selected = {}
-		local function choose(start)
-			if #selected == self.bc_num_teams then return true end
-			for i = start, #pool do
-				selected[#selected + 1] = pool[i]
-				if (#selected == 1 or xcvb_arena_utils.are_battle_royale_factions_hostile(selected))
-					and choose(i + 1) then return true end
-				selected[#selected] = nil
-			end
-			return false
-		end
-		if not choose(1) then
+		local selected = xcvb_arena_utils.get_random_battle_factions(self.bc_num_teams)
+		if not selected then
 			news_manager.send_tip(db.actor, gt("st_arena_bc_unavailable"), 0, nil, 6000)
 			return
 		end
@@ -4562,8 +4549,15 @@ function UIXcvbArena:update_bc_display()
 	-- Start Button state
 	local actor_m = db.actor and db.actor:money() or 0
 	self.player_record:SetText(string.format(gt("st_arena_shop_money_fmt"), actor_m))
-	local compatible = is_mutants or bc_factions_valid(teams, self.bc_num_teams)
-	if not compatible then self.bc_desc:SetText(gt("st_arena_bc_invalid_factions")) end
+	local compatible, original = true, false
+	if not is_mutants then
+		compatible, original = bc_factions_valid(teams, self.bc_num_teams)
+		if original then
+			self.bc_desc:SetText(gt("st_arena_bc_original_relations"))
+		elseif not compatible then
+			self.bc_desc:SetText(gt("st_arena_bc_invalid_factions"))
+		end
+	end
 	self.bc_desc:SetTextColor(compatible and GetARGB(255, 190, 190, 190) or GetARGB(255, 255, 150, 110))
 	local ready = compatible and bet_team > 0 and bet_team <= self.bc_num_teams and actor_m >= bet_amount
 	self.bc_start_btn:Enable(ready)

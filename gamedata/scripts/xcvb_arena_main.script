@@ -1050,7 +1050,7 @@ function load_state(m_data)
 	last_cashout_day = m_data.xcvb_last_cashout_day or 0
 	free_rental_vouchers = m_data.xcvb_free_rental_vouchers or 0
 	free_medic_vouchers = m_data.xcvb_free_medic_vouchers or 0
-	arena_main_t = m_data.xcvb_arena_main_t or arena_main_t
+	arena_main_t = m_data.xcvb_arena_main_t or {}
 	current_period = m_data.xcvb_arena_current_period or 0
 	current_spec_filter = m_data.xcvb_arena_spec_filter or "all"
 	selected_spec_bout = m_data.xcvb_arena_selected_bout or 1
@@ -1126,9 +1126,23 @@ end
 -- SPECTATOR BOUT GENERATION
 --------------------------------------------------------------------------------
 
+local function draw_stalker_bout(bout, matches, amt1, amt2)
+	bout.mult1, bout.mult2 = 1, 1
+	bout.pwrs = {}
+	if #matches == 0 then
+		bout.team1, bout.team2 = {}, {}
+		return
+	end
+	local pair = matches[math.random(#matches)]
+	local first = math.random(2)
+	bout.team1, bout.pwrs[1] = xcvb_arena_utils.get_squad_for_faction(pair[first], amt1)
+	bout.team2, bout.pwrs[2] = xcvb_arena_utils.get_squad_for_faction(pair[3 - first], amt2)
+end
+
 function generate_spectator_fights(filter_type)
 	filter_type = filter_type or current_spec_filter or "all"
 	current_spec_filter = filter_type
+	local matches
 
 	for i = 1, 6 do
 		local m_type = "svsm"
@@ -1193,11 +1207,8 @@ function generate_spectator_fights(filter_type)
 			arena_main_t[i].team2 = t2
 			arena_main_t[i].pwrs = { p1, p2 }
 		elseif m_type == "svss" then
-			local t1, p1, fac1 = xcvb_arena_utils.get_stalker_team(amt1)
-			local t2, p2 = xcvb_arena_utils.get_stalker_team(amt2, fac1)
-			arena_main_t[i].team1 = t1
-			arena_main_t[i].team2 = t2
-			arena_main_t[i].pwrs = { p1, p2 }
+			matches = matches or xcvb_arena_utils.get_hostile_faction_pairs()
+			draw_stalker_bout(arena_main_t[i], matches, amt1, amt2)
 		elseif m_type == "mvsm" then
 			local t1, p1, mut1 = xcvb_arena_utils.get_mutant_team(amt1)
 			local t2, p2 = xcvb_arena_utils.get_mutant_team(amt2, mut1)
@@ -1211,30 +1222,22 @@ function generate_spectator_fights(filter_type)
 	end
 end
 
-local function has_invalid_matchups()
-	if not arena_main_t or #arena_main_t < 6 then return true end
-
+-- Diplomacy can change while the menu is closed. Never transfer a bet to
+-- replacement opponents, or reroll an unrelated bout whose lineup is valid.
+function refresh_spectator_fights()
+	local matches
 	for i = 1, 6 do
 		local bout = arena_main_t[i]
-		if not bout or not xcvb_arena_utils.is_betting_team_ready(bout.team1)
-			or not xcvb_arena_utils.is_betting_team_ready(bout.team2) then
-			return true
-		end
-		if bout.match_type == "svss" then
-			local fac1 = xcvb_arena_utils.get_team_str(bout.team1)
-			local fac2 = xcvb_arena_utils.get_team_str(bout.team2)
-			if fac1 and fac2 and not xcvb_arena_utils.is_enemy_faction(fac1, fac2) then
-				return true
+		if not xcvb_arena_utils.is_spectator_bout_ready(bout) then
+			if not bout or bout.match_type ~= "svss" then
+				team_bet, cur_reward = 0, 0
+				generate_spectator_fights(current_spec_filter)
+				return
 			end
+			if selected_spec_bout == i then team_bet, cur_reward = 0, 0 end
+			matches = matches or xcvb_arena_utils.get_hostile_faction_pairs()
+			draw_stalker_bout(bout, matches, math.random(2, 4), math.random(2, 4))
 		end
-	end
-	return false
-end
-
-local function init_arena_main_t()
-	if has_invalid_matchups() then
-		team_bet, cur_reward = 0, 0
-		generate_spectator_fights("all")
 	end
 end
 
@@ -1256,9 +1259,9 @@ end
 function actor_on_first_update()
 	if xcvb_arena_runtime and not xcvb_arena_runtime.allowed() then return end
     if xcvb_arena_runtime then xcvb_arena_runtime.actor_on_update() end
-    init_arena_main_t()
 	xcvb_arena_utils.check_and_spawn_board()
 	xcvb_arena_utils.handle_removed_teams()
+	refresh_spectator_fights()
 
 	local in_fight = false
 	if xcvb_arena_fight then
@@ -1287,6 +1290,5 @@ function on_game_start()
 	RegisterScriptCallback("actor_on_update", actor_on_update)
 	RegisterScriptCallback("save_state", save_state)
 	RegisterScriptCallback("load_state", load_state)
-	init_arena_main_t()
 
 end
